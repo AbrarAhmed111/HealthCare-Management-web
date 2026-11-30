@@ -1,148 +1,42 @@
-# Next.js + TypeScript + Supabase Template
+# Aster Health — Web
 
-A modern Next.js (App Router) template with TypeScript, Tailwind CSS, Redux Toolkit, and first-class Supabase integration (SSR-safe clients, auth middleware, and helpers).
+Next.js 16 frontend for the AI Clinic Receptionist platform: public website, patient portal and staff dashboard. Scope and backend contract: [`documents/web-plan.md`](documents/web-plan.md).
 
-This README documents only the template. Any auxiliary folders (e.g. `nizam-web`) are not part of this template and can be ignored.
+The AI/LLM service lives in `HealthCare-Management LLM/` and is developed separately.
 
-## 🚀 Features
-
-- **Next.js 15** (App Router) + **TypeScript**
-- **Supabase** integration:
-  - SSR-safe clients for server and browser
-  - Middleware to refresh sessions and gate routes
-  - Server auth helpers (`getCurrentUser`, `requireAuth`)
-- **Tailwind CSS** styling
-- **Redux Toolkit** state management
-- **ESLint + Prettier + Jest** for quality
-
-## 📦 Directory Structure
-
-```
-src/
-├── app/                          # Next.js App Router
-│   ├── error.tsx
-│   ├── layout.tsx
-│   ├── not-found.tsx
-│   └── page.tsx
-├── assets/
-│   └── css/
-│       └── globals.css
-├── components/
-│   └── guards/
-│       └── AuthGate.tsx          # Client-side auth gate (optional)
-├── lib/
-│   ├── auth/
-│   │   ├── index.ts              # getCurrentUser / requireAuth
-│   │   └── signout.ts            # clientSignout
-│   └── supabase/
-│       ├── client.ts             # Browser client
-│       ├── server.ts             # Server client (SSR cookies)
-│       └── middleware.ts         # Routing + session refresh
-├── middleware.ts                 # App middleware -> uses supabase/middleware
-├── store/                        # Redux Toolkit store and providers
-└── utils/                        # Utilities (e.g., axios config)
-```
-
-## 🔐 Environment Variables
-
-Create `.env.local` in the project root:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
-Optional (only if you plan to use maintenance mode in middleware):
-
-```env
-# Configure Edge Config separately in Vercel and add its token to your env if needed
-```
-
-## 🧰 Supabase Usage
-
-- Server components or server actions:
-
-```ts
-import { createClient } from '@/lib/supabase/server'
-
-export async function getData() {
-  const supabase = await createClient()
-  const { data } = await supabase.from('users').select('*')
-  return data
-}
-```
-
-- Client components:
-
-```ts
-import { createClient } from '@/lib/supabase/client'
-
-export function MyClientComponent() {
-  const supabase = createClient()
-  // use supabase on the client
-  return null
-}
-```
-
-- Protect server routes (layouts/pages):
-
-```ts
-import { requireAuth } from '@/lib/auth'
-
-export default async function ProtectedLayout({ children }) {
-  await requireAuth()
-  return <>{children}</>
-}
-```
-
-- Optional client-side protection:
-
-```tsx
-import { AuthGate } from '@/components/guards/AuthGate'
-
-export default function Page() {
-  return (
-    <AuthGate>
-      <div>Protected content</div>
-    </AuthGate>
-  )
-}
-```
-
-## 🔒 Middleware
-
-- `src/middleware.ts` delegates to `src/lib/supabase/middleware.ts` to:
-  - Keep Supabase sessions fresh
-  - Redirect unauthenticated users to sign-in/welcome
-  - Optionally support admin subdomain and maintenance mode (if configured)
-
-No configuration is required beyond Supabase env vars for basic auth gating.
-
-## ▶️ Getting Started
+## Run
 
 ```bash
 npm install
-npm run dev
-# visit http://localhost:3000
+npm run dev        # http://localhost:3000
+npm run build && npm run start
+npm run typecheck
 ```
 
-## 📜 Scripts
+## Data modes
 
-- `npm run dev` – Start development server
-- `npm run build` – Build for production
-- `npm run start` – Start production server
-- `npm run lint` – Lint with ESLint
-- `npm run format` – Format with Prettier
-- `npm run test` – Run tests
+`NEXT_PUBLIC_DATA_MODE` (see `.env.example`):
 
-## 🚀 Deploy
+- `mock` (default): built-in sample clinic data stored in the browser (localStorage). Every flow works without a backend. Demo sign-in: any mobile number with code `123456`, or the “Continue as demo patient” button. Staff: `/staff/login`, pick a role.
+- `live`: Supabase Auth (phone OTP / staff email) and the FastAPI core API at `NEXT_PUBLIC_API_URL`. Every call in `src/lib/api/services.ts` already has its live endpoint.
 
-Deploy to Vercel:
-1. Push to a Git repository
-2. Import the project in Vercel
-3. Add env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
-4. Deploy
+## Structure
 
-## 📄 License
+```
+src/
+  app/(public)/      website: home, doctors, services, about, faq, contact, book, legal
+  app/(auth)/        patient login / register (phone OTP)
+  app/patient/       portal: dashboard, appointments, chat, notifications, profile, book
+  app/staff/(app)/   dashboard, appointments, schedules, doctors, patients,
+                     handoffs, conversations, knowledge-base, analytics, settings
+  components/        ui primitives, public, patient, staff, chat, booking, shared
+  lib/api/           service layer (mock + live) and API client
+  lib/scheduling.ts  deterministic slot generation and conflict detection
+  lib/mock/          sample database for mock mode
+  hooks/queries.ts   TanStack Query hooks (caching, optimistic updates)
+  proxy.ts           optimistic route protection (real auth is enforced by the API)
+```
 
-MIT
+## Images
+
+`public/images/` holds doctor portraits, clinic photos and scene cutouts. See `public/images/README.md` and `CREDITS.md`. Doctor and clinic photos are Unsplash placeholders; replace them with the clinic’s own photos before launch.

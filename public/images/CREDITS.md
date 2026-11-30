@@ -19,4 +19,3 @@ who patients will see.
 | doctors/dr-fatima-siddiqui.png | photo-1753487050317-919a2b26a6ed |
 | doctors/dr-ayesha-malik.png | photo-1673865641073-4479f93a7776 |
 | doctors/dr-hina-qureshi.png | photo-1678695972687-033fa0bdbac9 |
-
