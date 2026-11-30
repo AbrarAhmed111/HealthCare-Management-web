@@ -1,50 +1,35 @@
-import { Metadata } from 'next';
-import * as React from 'react';
-import { RiAlarmWarningFill } from 'react-icons/ri';
-import Link from 'next/link';
+import Link from 'next/link'
+import { ArrowLeft, Compass } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Logo } from '@/components/shared/logo'
 
-export const metadata: Metadata = {
-  title: 'Page Not Found | Jazzi Creates',
-  description: 'The page you are looking for does not exist.',
-};
+export const metadata = { title: 'Page not found' }
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 px-4">
-      <div className="text-center">
-        <RiAlarmWarningFill
-          size={80}
-          className="mx-auto animate-pulse text-orange-500 mb-6"
-        />
-        
-        <h1 className="text-4xl font-bold text-gray-900 mb-4 md:text-6xl">
-          404 - Page Not Found
-        </h1>
-        
-        <p className="text-lg text-gray-600 mb-8 max-w-md mx-auto">
-          Sorry, the page you are looking for doesn't exist or has been moved.
-        </p>
-        
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Link
-            href="/"
-            className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-          >
-            Go Home
-          </Link>
-          
-          <button
-            onClick={() => window.history.back()}
-            className="px-6 py-3 bg-gray-800 hover:bg-gray-900 text-white font-medium rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2"
-          >
-            Go Back
-          </button>
+    <main id="main" className="relative flex min-h-dvh flex-col overflow-hidden bg-paper">
+      <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" />
+      <div className="container-page relative py-6">
+        <Logo />
+      </div>
+      <div className="relative flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center animate-page-in">
+        <div className="mb-6 flex size-16 items-center justify-center rounded-3xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+          <Compass className="size-8" />
         </div>
-        
-        <div className="mt-12 text-sm text-gray-500">
-          <p>If you believe this is an error, please contact support.</p>
+        <p className="font-display text-7xl font-semibold tracking-tight text-ink-950 sm:text-8xl">404</p>
+        <h1 className="mt-3 text-xl font-semibold text-ink-900">This page took a wrong turn</h1>
+        <p className="mt-2 max-w-sm text-ink-500">The page you’re looking for doesn’t exist or has moved. Let’s get you back on track.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Button asChild size="lg">
+            <Link href="/">
+              <ArrowLeft /> Back to home
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="secondary">
+            <Link href="/doctors">Find a doctor</Link>
+          </Button>
         </div>
       </div>
     </main>
-  );
+  )
 }

@@ -1,0 +1,326 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-figtree), ui-sans-serif, sans-serif;
+
+  /* Brand: scrubs teal */
+  --color-brand-50: #ecf7f5;
+  --color-brand-100: #d2ede8;
+  --color-brand-200: #a6dad1;
+  --color-brand-300: #6fc0b3;
+  --color-brand-400: #36a293;
+  --color-brand-500: #14877a;
+  --color-brand-600: #0b6e69;
+  --color-brand-700: #0a5856;
+  --color-brand-800: #0b4746;
+  --color-brand-900: #0b3a3a;
+  --color-brand-950: #04201f;
+
+  /* Signage marigold: availability, "today", highlights */
+  --color-sun-50: #fff9e8;
+  --color-sun-100: #fdefc4;
+  --color-sun-300: #f8d273;
+  --color-sun-400: #f2b632;
+  --color-sun-500: #de9b12;
+  --color-sun-600: #b8790b;
+
+  /* Info sky */
+  --color-sky-soft: #d9eaf1;
+
+  /* Neutrals: mint-white page + blue-green ink */
+  --color-paper: #eef4f2;
+  --color-surface: #ffffff;
+  --color-ink-950: #0e2a2f;
+  --color-ink-900: #15343a;
+  --color-ink-800: #1f4249;
+  --color-ink-700: #33555c;
+  --color-ink-600: #4b6a70;
+  --color-ink-500: #67838a;
+  --color-ink-400: #8ea4a9;
+  --color-ink-300: #b6c7ca;
+  --color-ink-200: #d5e1e2;
+  --color-ink-100: #e5eded;
+  --color-ink-50: #f2f7f6;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+
+  --shadow-soft: 0 1px 2px rgb(14 42 47 / 0.04), 0 4px 16px -4px rgb(14 42 47 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(14 42 47 / 0.04), 0 18px 40px -12px rgb(14 42 47 / 0.18);
+  --shadow-glow: 0 10px 30px -10px rgb(11 110 105 / 0.45);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-page-in: page-in 0.32s var(--ease-out-expo) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-pulse-ring: pulse-ring 2.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+  @keyframes pulse-ring {
+    0% {
+      transform: scale(0.8);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(2.2);
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-paper text-ink-900 font-sans antialiased;
+        text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    @apply bg-brand-200 text-ink-950;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  [dir='rtl'],
+  :lang(ur) {
+    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', var(--font-sans);
+    line-height: 2;
+  }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(14 42 47 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(14 42 47 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@utility bg-noise {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+}
+
+@utility skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-ink-100) 25%,
+    var(--color-ink-50) 50%,
+    var(--color-ink-100) 75%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Overlay animations (used via arbitrary animate-[...] classes) */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes acc-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+@keyframes acc-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+/* Clinic map pin + Leaflet theming */
+.clinic-pin {
+  position: relative;
+  width: 48px;
+  height: 56px;
+  filter: drop-shadow(0 8px 12px rgb(14 42 47 / 0.35));
+}
+.clinic-pin-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 28px;
+  height: 10px;
+  margin-left: -14px;
+  border-radius: 50%;
+  background: rgb(11 110 105 / 0.35);
+  animation: pulse-ring 2.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-ink-100);
+}
+.leaflet-control-zoom a {
+  color: var(--color-ink-900) !important;
+}
+.leaflet-bar {
+  border: none !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: var(--shadow-lift) !important;
+}
