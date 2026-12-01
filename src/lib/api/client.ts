@@ -1,10 +1,10 @@
-// API client. In "live" mode every service call goes to the FastAPI backend
-// (NEXT_PUBLIC_API_URL, /api/v1) with the Supabase access token. In "mock"
-// mode the same functions run against the in-browser sample database.
+// API client. In "live" mode every service call goes to this app's own API
+// (/api/v1, see src/server) with the Supabase access token. In "mock" mode the
+// same functions run against the in-browser sample database.
 
 export const DATA_MODE = (process.env.NEXT_PUBLIC_DATA_MODE ?? 'mock') as 'mock' | 'live'
 export const isLive = DATA_MODE === 'live'
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1'
+const API_URL = '/api/v1'
 
 export class ApiError extends Error {
   constructor(

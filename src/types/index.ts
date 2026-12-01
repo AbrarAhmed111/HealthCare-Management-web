@@ -1,5 +1,5 @@
-// Shared domain types. These mirror the Supabase schema / FastAPI schemas
-// described in documents/web-plan.md (section 8). Keep them in sync with the backend.
+// Shared domain types used by the UI and the /api/v1 routes. The database
+// schema is in supabase/migrations; src/server/core.ts maps rows to these types.
 
 export type UUID = string
 export type ISODate = string // YYYY-MM-DD (clinic local date)

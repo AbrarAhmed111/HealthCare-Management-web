@@ -45,6 +45,7 @@ function ChatView() {
       qc.setQueryData<Message[]>(qk.messages(res.conversationId), old => [...(old ?? []), ...res.messages])
       qc.invalidateQueries({ queryKey: qk.conversations })
       if (res.handoff) toast.success('Your request was sent to clinic staff')
+      if (res.error) toast.error(res.error)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Message not sent. Check your connection and try again.')
     } finally {

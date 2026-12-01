@@ -84,8 +84,8 @@ export default function SettingsPage() {
           <CardBody className="space-y-3">
             {[
               { icon: CalendarX2, name: 'Google Calendar', state: 'Per-doctor connection', tone: 'brand' as const },
-              { icon: Bot, name: 'AI receptionist service', state: isLive ? 'Connected via API' : 'Not connected (demo replies)', tone: isLive ? ('green' as const) : ('sun' as const) },
-              { icon: Info, name: 'Data source', state: DATA_MODE === 'live' ? 'Supabase + FastAPI' : 'Built-in sample data', tone: DATA_MODE === 'live' ? ('green' as const) : ('sun' as const) },
+              { icon: Bot, name: 'AI receptionist service', state: isLive ? 'Connected (LLM service)' : 'Not connected (demo replies)', tone: isLive ? ('green' as const) : ('sun' as const) },
+              { icon: Info, name: 'Data source', state: DATA_MODE === 'live' ? 'Supabase' : 'Built-in sample data', tone: DATA_MODE === 'live' ? ('green' as const) : ('sun' as const) },
             ].map(i => (
               <div key={i.name} className="flex items-center gap-3 rounded-xl p-3 ring-1 ring-ink-200/70">
                 <i.icon className="size-5 text-ink-500" />

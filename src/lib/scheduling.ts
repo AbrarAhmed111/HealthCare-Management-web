@@ -1,6 +1,5 @@
 // Deterministic scheduling rules (documents/web-plan.md §7).
-// Mirrors what the FastAPI scheduling service must do. The UI uses this in
-// mock mode; in live mode the backend is the source of truth.
+// Used by the server API (src/server) and by mock mode, so both apply the same rules.
 import { site } from '@/config/site'
 import { addDays, clinicDate, clinicTimeToUtc, fmt, fromMinutes, toMinutes, weekdayOf } from '@/lib/time'
 import type { Appointment, Doctor, ISODate, ScheduleWindow, Slot, TimeOff, Weekday } from '@/types'

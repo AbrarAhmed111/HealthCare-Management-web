@@ -1,13 +1,15 @@
 'use client'
-// Service layer used by every page. Each function has a live branch (FastAPI
-// endpoint from documents/web-plan.md) and a mock branch (in-browser DB).
-// Business rules in the mock branch mirror what the backend must enforce.
+// Service layer used by every page. Each function has a live branch (this app's
+// API under /api/v1, implemented in src/server) and a mock branch (in-browser DB).
+// Business rules in the mock branch mirror the server routes.
 import { site } from '@/config/site'
 import { doctors as catalogDoctors, getDoctorById, services } from '@/lib/data/catalog'
 import { read, write } from '@/lib/mock/db'
 import { DEMO_PATIENT_ID } from '@/lib/mock/seed'
 import { useSession } from '@/lib/auth/session'
 import { generateSlots, findNextAvailable, getAffectedAppointments, validateWindows } from '@/lib/scheduling'
+import { ruleReply } from '@/lib/chat-rules'
+import { buildOverview, type Overview } from '@/lib/overview'
 import { addDays, clinicDate, fmt } from '@/lib/time'
 import { reference, uid } from '@/lib/utils'
 import { ApiError, apiFetch, isLive, mockDelay } from './client'
@@ -28,6 +30,7 @@ import type {
   ScheduleWindow,
   Session,
   Slot,
+  StaffMember,
   StaffRole,
   TimeOff,
 } from '@/types'
@@ -76,9 +79,36 @@ function notify(patientId: string, n: Pick<Notification, 'kind' | 'title' | 'bod
 }
 
 export function effectiveDoctors(): Doctor[] {
-  const o = read().doctorOverrides
-  return catalogDoctors.map(d => ({ ...d, ...(o[d.id] ?? {}) }))
+  const db = read()
+  const o = db.doctorOverrides
+  return [...catalogDoctors, ...(db.customDoctors ?? [])].map(d => {
+    const ov = o[d.id] ?? {}
+    const merged = { ...d, ...ov }
+    // A replaced or removed photo also retires the built-in cutout.
+    if ('photo' in ov && ov.photo !== d.photo) merged.cutout = undefined
+    return merged
+  })
 }
+
+export type DoctorInput = Pick<Doctor, 'name' | 'title' | 'specialty' | 'bio' | 'consultationFee' | 'appointmentDuration' | 'experienceYears' | 'languages' | 'serviceIds'> & {
+  photo?: string
+  education?: string[]
+}
+
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+function validateDoctor(input: DoctorInput) {
+  if (input.name.trim().length < 3) throw new ApiError('Enter the doctor’s full name.')
+  if (!input.specialty.trim()) throw new ApiError('Choose a specialty.')
+  if (!(input.consultationFee >= 0)) throw new ApiError('Enter a valid fee.')
+  if (![15, 20, 30, 45, 60].includes(input.appointmentDuration)) throw new ApiError('Choose a visit length.')
+}
+
+const accents = ['from-brand-400 to-brand-700', 'from-sky-400 to-indigo-600', 'from-amber-400 to-orange-600', 'from-fuchsia-400 to-rose-600', 'from-emerald-400 to-teal-700', 'from-violet-400 to-purple-700']
 function doctorOrThrow(id: string) {
   const d = effectiveDoctors().find(x => x.id === id)
   if (!d) throw new ApiError('Doctor not found.', 404)
@@ -120,9 +150,13 @@ export const authApi = {
       if (!sb) throw new ApiError('Supabase is not configured yet.')
       const { data, error } = await sb.auth.verifyOtp({ phone, token: code, type: 'sms' })
       if (error || !data.user) throw new ApiError(error?.message ?? 'Invalid code.')
-      const me = await apiFetch<{ patient: Patient | null }>('/auth/me')
+      const me = await apiFetch<{ patient: Patient | null; staff: unknown }>('/auth/me')
+      if (me.staff) {
+        await sb.auth.signOut()
+        throw new ApiError('This number belongs to a staff account. Use the staff sign-in.', 403)
+      }
       let patient = me.patient
-      if (!patient && fullName) patient = await apiFetch<Patient>('/patients/me', { method: 'POST', json: { full_name: fullName } })
+      if (!patient && fullName) patient = await apiFetch<Patient>('/patients/me', { method: 'POST', json: { fullName } })
       return {
         session: { kind: 'patient', userId: data.user.id, patientId: patient?.id ?? '', name: patient?.fullName ?? '', phone },
         isNew: !patient,
@@ -156,7 +190,7 @@ export const authApi = {
     if (isLive) {
       const { getSupabaseBrowser } = await import('@/lib/supabase/client')
       const user = (await getSupabaseBrowser()?.auth.getUser())?.data.user
-      const p = await apiFetch<Patient>('/patients/me', { method: 'POST', json: { full_name: fullName } })
+      const p = await apiFetch<Patient>('/patients/me', { method: 'POST', json: { fullName } })
       return { kind: 'patient', userId: user?.id ?? p.id, patientId: p.id, name: p.fullName, phone }
     }
     return (await authApi.verifyOtp(phone, code, fullName)).session
@@ -169,6 +203,33 @@ export const authApi = {
     const s = read().staff.find(x => x.role === role)!
     return { kind: 'staff', userId: s.id, staffId: s.id, name: s.fullName, email: s.email, role }
   },
+  /** Live only: email a password-reset link that opens /staff/set-password. */
+  async sendStaffReset(email: string) {
+    if (!isLive) {
+      await mockDelay(300)
+      return
+    }
+    const { getSupabaseBrowser } = await import('@/lib/supabase/client')
+    const sb = getSupabaseBrowser()
+    if (!sb) throw new ApiError('Supabase is not configured yet.')
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/staff/set-password` })
+    if (error) throw new ApiError(error.message)
+  },
+  /**
+   * Live only: finish an invite or reset link. Reads the session the link carries,
+   * sets the new password and returns the staff session.
+   */
+  async completeStaffPassword(password: string): Promise<Session> {
+    const { getSupabaseBrowser } = await import('@/lib/supabase/client')
+    const sb = getSupabaseBrowser()
+    if (!sb) throw new ApiError('Supabase is not configured yet.')
+    if (password.length < 8) throw new ApiError('Use at least 8 characters.')
+    const { data, error } = await sb.auth.updateUser({ password })
+    if (error || !data.user) throw new ApiError(error?.message ?? 'This link has expired. Ask an administrator to send a new one.')
+    const me = await apiFetch<{ staff: StaffMember | null }>('/auth/me')
+    if (!me.staff) throw new ApiError('This account does not have staff access.', 403)
+    return { kind: 'staff', userId: me.staff.id, staffId: me.staff.id, name: me.staff.fullName, email: me.staff.email, role: me.staff.role }
+  },
   async staffSignIn(email: string, password: string): Promise<Session> {
     if (isLive) {
       const { getSupabaseBrowser } = await import('@/lib/supabase/client')
@@ -176,13 +237,20 @@ export const authApi = {
       if (!sb) throw new ApiError('Supabase is not configured yet.')
       const { error } = await sb.auth.signInWithPassword({ email, password })
       if (error) throw new ApiError(error.message)
-      const me = await apiFetch<{ staff: { id: string; full_name: string; email: string; role: StaffRole } | null }>('/auth/me')
-      if (!me.staff) throw new ApiError('This account does not have staff access.', 403)
-      return { kind: 'staff', userId: me.staff.id, staffId: me.staff.id, name: me.staff.full_name, email, role: me.staff.role }
+      const me = await apiFetch<{ staff: StaffMember | null }>('/auth/me').catch(async e => {
+        await sb.auth.signOut()
+        throw e
+      })
+      if (!me.staff) {
+        await sb.auth.signOut()
+        throw new ApiError('This account does not have staff access.', 403)
+      }
+      return { kind: 'staff', userId: me.staff.id, staffId: me.staff.id, name: me.staff.fullName, email: me.staff.email, role: me.staff.role }
     }
     await mockDelay(400)
     const s = read().staff.find(x => x.email.toLowerCase() === email.toLowerCase())
     if (!s || password.length < 4) throw new ApiError('Email or password is incorrect.')
+    if (read().staffExtra?.inactive.includes(s.id)) throw new ApiError('This account has been deactivated. Contact a clinic administrator.', 403)
     return { kind: 'staff', userId: s.id, staffId: s.id, name: s.fullName, email: s.email, role: s.role }
   },
 }
@@ -195,8 +263,14 @@ export const doctorsApi = {
     await mockDelay(60)
     return effectiveDoctors()
   },
+  /** Public weekly hours for a doctor's profile page. */
+  async hours(doctorId: string): Promise<ScheduleWindow[]> {
+    if (isLive) return apiFetch(`/doctors/${doctorId}/hours`)
+    await mockDelay(40)
+    return read().windows.filter(w => w.doctorId === doctorId)
+  },
   async slots(doctorId: string, date: ISODate, ignoreAppointmentId?: string): Promise<Slot[]> {
-    if (isLive) return apiFetch(`/doctors/${doctorId}/slots?date=${date}`)
+    if (isLive) return apiFetch(`/doctors/${doctorId}/slots?date=${date}${ignoreAppointmentId ? `&ignore=${ignoreAppointmentId}` : ''}`)
     await mockDelay(90)
     const db = read()
     return generateSlots({
@@ -228,6 +302,54 @@ export const doctorsApi = {
     await mockDelay(60)
     const db = read()
     return findNextAvailable({ doctor: doctorOrThrow(doctorId), windows: db.windows, appointments: db.appointments, timeOff: db.timeOff })
+  },
+  async create(input: DoctorInput): Promise<Doctor> {
+    if (isLive) return apiFetch('/doctors', { method: 'POST', json: input })
+    requireStaff(isAdmin)
+    validateDoctor(input)
+    await mockDelay(200)
+    const name = input.name.trim().startsWith('Dr') ? input.name.trim() : `Dr. ${input.name.trim()}`
+    let slug = slugify(name)
+    if (effectiveDoctors().some(d => d.slug === slug)) slug += '-' + Math.random().toString(36).slice(2, 5)
+    const doctor: Doctor = {
+      id: uid(),
+      slug,
+      name,
+      title: input.title.trim(),
+      specialty: input.specialty,
+      serviceIds: input.serviceIds,
+      bio: input.bio.trim(),
+      education: input.education ?? [],
+      languages: input.languages,
+      experienceYears: input.experienceYears,
+      consultationFee: input.consultationFee,
+      appointmentDuration: input.appointmentDuration,
+      rating: 5,
+      reviews: 0,
+      active: true,
+      accent: accents[Math.floor(Math.random() * accents.length)],
+      calendarConnected: false,
+      photo: input.photo,
+    }
+    write(db => {
+      db.customDoctors = [...(db.customDoctors ?? []), doctor]
+    })
+    audit('doctor.create', doctor.name, 'Added doctor profile')
+    return doctor
+  },
+  async edit(doctorId: string, input: Partial<DoctorInput>) {
+    if (isLive) return apiFetch(`/doctors/${doctorId}`, { method: 'PATCH', json: input })
+    requireStaff(isAdmin)
+    const current = doctorOrThrow(doctorId)
+    validateDoctor({ ...current, ...input } as DoctorInput)
+    // JSON drops undefined, so a removed photo is stored as an empty string.
+    if ('photo' in input && !input.photo) input = { ...input, photo: '' }
+    await mockDelay(180)
+    write(db => {
+      db.doctorOverrides[doctorId] = { ...(db.doctorOverrides[doctorId] ?? {}), ...input }
+    })
+    audit('doctor.update', current.name, 'Edited doctor profile')
+    return doctorOrThrow(doctorId)
   },
   async update(doctorId: string, patch: { active?: boolean; appointmentDuration?: number; calendarConnected?: boolean }) {
     if (isLive) return apiFetch(`/doctors/${doctorId}`, { method: 'PATCH', json: patch })
@@ -332,7 +454,7 @@ export const appointmentsApi = {
   },
   /** Books the new slot first; cancels the old one only after success. */
   async reschedule(id: string, newStartsAt: string): Promise<AppointmentView> {
-    if (isLive) return apiFetch(`/appointments/${id}/reschedule`, { method: 'POST', json: { starts_at: newStartsAt } })
+    if (isLive) return apiFetch(`/appointments/${id}/reschedule`, { method: 'POST', json: { startsAt: newStartsAt } })
     const s = actor()
     if (s.kind === 'staff' && !isFrontDesk(s.role)) throw new ApiError('You do not have permission to reschedule.', 403)
     await mockDelay(220)
@@ -459,6 +581,28 @@ export const patientsApi = {
       conversations: db.conversations.filter(c => c.patientId === id),
     }
   },
+  /** Staff registers a walk-in / phone patient. Phone must be unique. */
+  async create(input: { fullName: string; phone: string; email?: string }): Promise<Patient> {
+    if (isLive) return apiFetch('/patients', { method: 'POST', json: input })
+    requireStaff(isFrontDesk)
+    if (input.fullName.trim().length < 2) throw new ApiError('Enter the patient’s name.')
+    await mockDelay(150)
+    const p = write(db => {
+      if (db.patients.some(x => x.phone === input.phone)) throw new ApiError('A patient with this mobile number already exists. Search for them instead.', 409)
+      const p: Patient = {
+        id: uid(),
+        fullName: input.fullName.trim(),
+        phone: input.phone,
+        email: input.email,
+        createdAt: new Date().toISOString(),
+        preferences: { sms: true, email: !!input.email, whatsapp: false, language: 'en' },
+      }
+      db.patients.push(p)
+      return p
+    })
+    audit('patient.create', p.fullName, 'Registered patient at front desk')
+    return p
+  },
   async updateContact(id: string, patch: Partial<Pick<Patient, 'email' | 'fullName'>>) {
     if (isLive) return apiFetch(`/patients/${id}`, { method: 'PATCH', json: patch })
     requireStaff(isFrontDesk)
@@ -503,17 +647,10 @@ export type ConversationView = Conversation & {
   unread?: number
 }
 
-const EMERGENCY = /(chest pain|can'?t breathe|cannot breathe|unconscious|bleeding heavily|heart attack|stroke|suicid|overdose|emergency|seene mein dard|saans nahi)/i
-const HUMAN = /(human|real person|someone from the clinic|talk to (a )?(person|staff|someone)|call me|staff|insaan|kisi se baat|complain|complaint)/i
-
 function mockAiReply(text: string): { content: string; handoff?: { reason: string; priority: HandoffPriority } } {
   const t = text.toLowerCase()
-  if (EMERGENCY.test(t)) return { content: site.emergencyMessage }
-  if (HUMAN.test(t))
-    return {
-      content: 'I’ve forwarded your request to our clinic team. A staff member will reply in this chat as soon as possible.',
-      handoff: { reason: /complain/.test(t) ? 'Patient complaint' : 'Patient asked to speak to staff', priority: /complain/.test(t) ? 'high' : 'normal' },
-    }
+  const rule = ruleReply(text, site.emergencyMessage)
+  if (rule) return rule
   if (/(diagnos|medicine|dose|dosage|prescri|treat|should i take)/.test(t))
     return { content: 'I’m not able to give medical advice, diagnoses or medication guidance. I can book you a consultation with one of our doctors — would you like that?' }
   if (/(book|appointment|slot|available|reschedul|cancel)/.test(t))
@@ -554,7 +691,7 @@ export const chatApi = {
   },
   /** Contract §12.1: persist patient message, call AI (unless in handoff), persist reply. */
   async send(conversationId: string | null, message: string): Promise<ChatSendResponse> {
-    if (isLive) return apiFetch('/chat/messages', { method: 'POST', json: { conversation_id: conversationId, message } })
+    if (isLive) return apiFetch('/chat/messages', { method: 'POST', json: { conversationId, message } })
     const s = requirePatient()
     const text = message.trim().slice(0, 2000)
     if (!text) throw new ApiError('Message is empty.')
@@ -719,6 +856,58 @@ export const staffInboxApi = {
     if (isLive) return apiFetch<{ id: string; fullName: string; role: StaffRole }[]>('/staff')
     requireStaff()
     return read().staff
+  },
+}
+
+// ---------------------------------------------------------------- team (staff accounts)
+
+export type TeamMember = StaffMember & { active: boolean }
+
+export const teamApi = {
+  async list(): Promise<TeamMember[]> {
+    if (isLive) return apiFetch('/staff?include_inactive=true')
+    requireStaff(isAdmin)
+    await mockDelay(60)
+    const db = read()
+    const inactive = db.staffExtra?.inactive ?? []
+    return db.staff.map(s => ({ ...s, active: !inactive.includes(s.id) }))
+  },
+  async invite(input: { fullName: string; email: string; role: StaffRole }) {
+    if (isLive) return apiFetch('/staff/invitations', { method: 'POST', json: input })
+    requireStaff(isAdmin)
+    if (input.fullName.trim().length < 2) throw new ApiError('Enter a name.')
+    if (!/^\S+@\S+\.\S+$/.test(input.email)) throw new ApiError('Enter a valid work email.')
+    await mockDelay(200)
+    write(db => {
+      if (db.staff.some(s => s.email.toLowerCase() === input.email.toLowerCase())) throw new ApiError('Someone with that email is already on the team.', 409)
+      db.staff.push({ id: uid(), fullName: input.fullName.trim(), email: input.email.trim(), role: input.role })
+    })
+    audit('staff.invite', input.email, `Invited as ${input.role.replace('_', ' ')}`)
+  },
+  async setRole(id: string, role: StaffRole) {
+    if (isLive) return apiFetch(`/staff/${id}`, { method: 'PATCH', json: { role } })
+    const me = requireStaff(isAdmin)
+    if (id === me.staffId) throw new ApiError('You can’t change your own role.')
+    await mockDelay(120)
+    const s = write(db => {
+      const s = db.staff.find(x => x.id === id)
+      if (!s) throw new ApiError('Staff member not found.', 404)
+      s.role = role
+      return s
+    })
+    audit('staff.role', s.fullName, `Role changed to ${role.replace('_', ' ')}`)
+  },
+  async setActive(id: string, active: boolean) {
+    if (isLive) return apiFetch(`/staff/${id}`, { method: 'PATCH', json: { active } })
+    const me = requireStaff(isAdmin)
+    if (id === me.staffId) throw new ApiError('You can’t deactivate your own account.')
+    await mockDelay(120)
+    const s = write(db => {
+      db.staffExtra ??= { inactive: [] }
+      db.staffExtra.inactive = active ? db.staffExtra.inactive.filter(x => x !== id) : [...new Set([...db.staffExtra.inactive, id])]
+      return db.staff.find(x => x.id === id)
+    })
+    audit(active ? 'staff.activate' : 'staff.deactivate', s?.fullName ?? id, active ? 'Reactivated account' : 'Deactivated account')
   },
 }
 
@@ -911,51 +1100,13 @@ export const dashboardApi = {
   },
 }
 
-function computeOverview() {
+function computeOverview(): Overview {
   const db = read()
-  const today = clinicDate()
-  const now = Date.now()
-  const appts = db.appointments
-  const count = (s: AppointmentStatus) => appts.filter(a => a.status === s).length
-  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13))
-  const trend = days.map(d => {
-    const list = appts.filter(a => clinicDate(a.createdAt) === d)
-    return {
-      date: d,
-      label: fmt.day(d),
-      booked: list.length,
-      ai: list.filter(a => a.source === 'ai').length,
-      portal: list.filter(a => a.source === 'patient_portal').length,
-      staff: list.filter(a => a.source === 'staff').length,
-    }
+  return buildOverview({
+    appointments: db.appointments,
+    doctors: effectiveDoctors(),
+    patientCount: db.patients.length,
+    handoffs: db.handoffs,
+    conversations: db.conversations,
   })
-  const byDoctor = effectiveDoctors().map(d => ({
-    name: d.name.replace('Dr. ', ''),
-    value: appts.filter(a => a.doctorId === d.id && a.status !== 'cancelled').length,
-  }))
-  const weekly = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(today, i)
-    return { label: fmt.day(d).split(',')[0], value: appts.filter(a => a.status === 'booked' && clinicDate(a.startsAt) === d).length }
-  })
-  return {
-    total: appts.length,
-    today: appts.filter(a => clinicDate(a.startsAt) === today && a.status !== 'cancelled').length,
-    upcoming: appts.filter(a => a.status === 'booked' && Date.parse(a.startsAt) > now).length,
-    completed: count('completed'),
-    cancelled: count('cancelled'),
-    noShow: count('no_show'),
-    patients: db.patients.length,
-    activeDoctors: effectiveDoctors().filter(d => d.active).length,
-    pendingHandoffs: db.handoffs.filter(h => h.status !== 'resolved').length,
-    unresolvedConversations: db.conversations.filter(c => c.status !== 'resolved').length,
-    byStatus: [
-      { name: 'Booked', key: 'booked', value: count('booked') },
-      { name: 'Completed', key: 'completed', value: count('completed') },
-      { name: 'Cancelled', key: 'cancelled', value: count('cancelled') },
-      { name: 'No-show', key: 'no_show', value: count('no_show') },
-    ],
-    trend,
-    byDoctor,
-    weekly,
-  }
 }

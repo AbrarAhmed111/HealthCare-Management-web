@@ -1,6 +1,6 @@
 // Optimistic route protection (Next 16 "proxy", formerly middleware).
 // This only improves UX by redirecting early. Real authorisation is enforced by
-// the FastAPI backend + Supabase RLS on every request.
+// the /api/v1 routes on every request (Supabase RLS blocks direct table access).
 import { NextResponse, type NextRequest } from 'next/server'
 
 const SESSION_COOKIE = 'aster_session'

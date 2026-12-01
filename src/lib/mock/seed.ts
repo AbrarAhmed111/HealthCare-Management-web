@@ -4,6 +4,7 @@ import { doctors, scheduleWindows } from '@/lib/data/catalog'
 import { addDays, clinicDate, clinicTimeToUtc, fromMinutes, toMinutes, weekdayOf } from '@/lib/time'
 import type {
   Appointment,
+  Doctor,
   AuditLog,
   Conversation,
   Handoff,
@@ -33,10 +34,12 @@ export interface MockDB {
   documents: KnowledgeDocument[]
   auditLogs: AuditLog[]
   systemEvents: SystemEvent[]
-  doctorOverrides: Record<string, { active?: boolean; appointmentDuration?: number; calendarConnected?: boolean }>
+  doctorOverrides: Record<string, Partial<Doctor>>
+  customDoctors?: Doctor[]
+  staffExtra?: { inactive: string[] }
 }
 
-export const DB_VERSION = 3
+export const DB_VERSION = 4
 export const DEMO_PATIENT_ID = 'pat-demo'
 
 function rng(seed: number) {

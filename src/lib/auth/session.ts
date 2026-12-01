@@ -1,8 +1,8 @@
 'use client'
 // Client session store. In mock mode the session is a demo identity stored in
 // localStorage plus a lightweight cookie that `proxy.ts` reads for optimistic
-// route protection. In live mode Supabase Auth owns the session; the FastAPI
-// backend must still verify every request (never trust this cookie for data access).
+// route protection. In live mode Supabase Auth owns the session; the /api/v1
+// routes verify the Supabase token on every request (never trust this cookie for data access).
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Session, StaffRole } from '@/types'
