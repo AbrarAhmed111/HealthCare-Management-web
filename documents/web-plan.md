@@ -11,12 +11,14 @@
 
 This document contains **only the web and core backend work**. All LLM, agent and RAG work is owned by the AI engineer and is excluded.
 
+> **Update (2026-12-01):** the AI engineer's FastAPI service provides **only LLM endpoints** (`POST /api/chat`, `GET /api/chat/fast-prompts`, `/api/health`). Every other endpoint (auth, patients, doctors, appointments, schedules, conversations, handoffs, notifications, documents, dashboard) is built by web, as Next.js route handlers under `/api/v1` backed by Supabase. Section 9 describes the implementation.
+
 Where the web platform touches the AI system, this document defines a **contract** (section 12). Build against the contract with mock responses. Do not wait for the AI work.
 
 | Owned by Web (this document) | Owned by AI engineer (excluded) |
 |---|---|
 | Next.js frontend (public, patient, staff) | LangGraph / LangChain agents |
-| FastAPI core API (auth, patients, doctors, appointments, schedules, handoffs, notifications, dashboard) | AI router / orchestrator |
+| Core API in Next.js `/api/v1` (auth, patients, doctors, appointments, schedules, handoffs, notifications, dashboard) | FastAPI LLM service: AI router / orchestrator |
 | Supabase schema, RLS, constraints, migrations | RAG ingestion, chunking, embeddings |
 | Deterministic scheduling service | Hybrid retrieval, rewriting, reranking |
 | Google Calendar integration | LLM provider layer, key pool, fallbacks |
@@ -65,20 +67,20 @@ Build a modern clinic management and patient communication platform with three e
 | UI | React, Tailwind CSS, shadcn/ui |
 | Icons | Lucide React |
 | Animations | Framer Motion / Motion |
-| Backend | FastAPI, Python 3.11+ |
-| Validation | Pydantic |
+| Backend | Next.js route handlers (`/api/v1`), TypeScript |
+| AI service | FastAPI (AI engineer), called server-side only |
 | Database | Supabase PostgreSQL |
 | Auth | Supabase Auth |
 | File Storage | Supabase Storage |
 | Calendar | Google Calendar API |
 | API style | REST, versioned under `/api/v1` |
-| Testing | Pytest, frontend unit/component tests, E2E (e.g. Playwright) |
+| Testing | Vitest unit tests, E2E (e.g. Playwright) |
 
 ## Architecture principles
 
-- Next.js and FastAPI are separate applications.
-- Next.js: pages, UI, navigation, client interactions.
-- FastAPI: business logic, auth verification, DB operations, integrations.
+- One Next.js application serves the UI and the core API (`/api/v1`).
+- API routes: business logic, auth verification, DB operations, integrations.
+- FastAPI (AI engineer): LLM replies only. The browser never calls it directly.
 - Supabase: database, auth, storage.
 - Never expose the Supabase service-role key or any private credential to the frontend.
 - Never trust a role or user ID from the frontend; verify against the authenticated session.
@@ -447,52 +449,30 @@ Agree on migration ownership: one migrations folder, AI engineer adds their own 
 
 ---
 
-# 9. FastAPI Backend (Web Scope)
+# 9. Core API (Next.js, Web Scope)
 
 ```
-backend/
-  app/
-    main.py
-    config.py
-    dependencies.py
-    auth/
-    api/routes/
-      auth.py
-      public.py          # clinic info, services, faqs, doctors (public)
-      patients.py
-      doctors.py
-      appointments.py
-      schedules.py
-      conversations.py   # history, staff replies; chat endpoint delegates to AI
-      handoffs.py
-      documents.py       # upload, list, delete, status
-      notifications.py
-      dashboard.py
-      analytics.py
-    services/
-      patient_service.py
-      appointment_service.py
-      scheduling_service.py
-      doctor_service.py
-      handoff_service.py
-      notification_service.py
-      document_service.py
-      audit_service.py
-    repositories/
-    integrations/
-      google_calendar.py
-    schemas/
-    utils/
-    agents/   # AI engineer (do not touch)
-    rag/      # AI engineer (do not touch)
-    llm/      # AI engineer (do not touch)
-  tests/
-  requirements.txt
-  .env.example
-  README.md
+src/app/api/v1/[...path]/route.ts   # single entry, dispatches to src/server/routes
+src/server/
+  core.ts            # Supabase service-role client, caller identity, role guards, audit, notify, row mappers
+  router.ts          # small path router, JSON errors { detail, code }
+  routes/
+    doctors.ts       # doctors CRUD, public hours/slots/availability, schedules, time off
+    appointments.ts  # book, cancel, reschedule, status, lists
+    people.ts        # /auth/me, patients, notifications, staff accounts and invitations
+    chat.ts          # conversations, chat messages (calls the LLM service), staff replies, handoffs
+    admin.ts         # documents, contact form, dashboard, audit log, system events
+src/lib/scheduling.ts  # slot rules shared by the API and mock mode
+src/lib/chat-rules.ts  # emergency / ask-for-staff rules applied before the AI
+supabase/migrations/   # schema, double-booking constraint, transactional functions, buckets
+supabase/seed.sql      # generated from src/lib/data/catalog.ts (npm run db:seed-sql)
 ```
 
-Use Pydantic schemas, dependency injection, auth dependencies, role checks, structured logging with correlation IDs, clear error responses and `/api/v1` versioning.
+- Every request carries the Supabase access token (`Authorization: Bearer`). The API verifies it with Supabase, then loads the staff or patient record. Roles and ownership are checked in code.
+- RLS is enabled on every table with no policies: the browser can't touch tables directly; the API uses the service-role key.
+- Double booking is blocked by an exclusion constraint (`no_double_booking`) as well as by the slot recheck.
+- Reschedule, schedule replacement and time off with cancellations run as single database transactions (Postgres functions).
+- JSON is camelCase and matches `src/types`.
 
 ## Background jobs
 
@@ -560,30 +540,33 @@ Build these with mocks now. Agree the exact JSON shapes with the AI engineer ear
 
 ## 12.1 Chat
 
-`POST /api/v1/chat/messages`
+Browser to web API: `POST /api/v1/chat/messages`
 
 Request:
 ```json
-{ "conversation_id": "uuid | null", "message": "string" }
+{ "conversationId": "uuid | null", "message": "string" }
 ```
 
 Response:
 ```json
 {
-  "conversation_id": "uuid",
+  "conversationId": "uuid",
   "messages": [
-    { "id": "uuid", "sender_type": "ai", "content": "string", "created_at": "iso" }
+    { "id": "uuid", "senderType": "ai", "content": "string", "createdAt": "iso" }
   ],
-  "handoff": { "id": "uuid", "status": "pending" } ,
+  "handoff": { "id": "uuid", "status": "pending" },
   "error": null
 }
 ```
 
+Web API to LLM service: `POST {LLM_API_URL}/api/chat` with `{ "messages": [{ "role": "user" | "assistant", "content": "..." }] }` (last 20 messages; the service is stateless). Reads `reply` from the response.
+
 Web responsibilities:
-- Authenticate the user and pass a verified `actor` (user id, role, patient id) to the AI service.
+- Authenticate the patient; the LLM service is only called from the server.
 - Persist the patient message before calling AI; persist the AI reply after.
 - If the conversation is in an active handoff, do not call AI; store the message for staff.
-- Until AI is ready, return a mock reply: `"AI receptionist is not connected yet."`
+- Emergency and "talk to staff" messages are answered by fixed rules and create a handoff without calling the AI (`src/lib/chat-rules.ts`).
+- If the LLM service fails, keep the patient message and return `error` with a friendly message.
 
 ## 12.2 Handoff creation
 
