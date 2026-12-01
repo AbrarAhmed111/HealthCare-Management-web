@@ -59,6 +59,23 @@ function StaffLogin() {
           {!loading && <LogIn />} Sign in
         </Button>
       </form>
+      {isLive && (
+        <button
+          type="button"
+          onClick={async () => {
+            if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Enter your work email first, then choose “Forgot password”.')
+            try {
+              await authApi.sendStaffReset(email.trim())
+              toast.success('If that email belongs to a staff account, a reset link is on its way.')
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Could not send the reset link')
+            }
+          }}
+          className="mt-4 text-sm font-semibold text-brand-700 hover:underline"
+        >
+          Forgot password?
+        </button>
+      )}
       {!isLive && (
         <div className="mt-8 rounded-2xl bg-white p-4 ring-1 ring-ink-200/70">
           <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">

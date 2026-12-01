@@ -12,7 +12,7 @@ export function proxy(request: NextRequest) {
   const hasSupabase = request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('auth-token'))
 
   const isPatientArea = pathname.startsWith('/patient')
-  const isStaffArea = pathname.startsWith('/staff') && !pathname.startsWith('/staff/login')
+  const isStaffArea = pathname.startsWith('/staff') && !pathname.startsWith('/staff/login') && !pathname.startsWith('/staff/set-password')
 
   const signedIn = live ? hasSupabase && !!session : !!session
   const toLogin = (path: string) => {
