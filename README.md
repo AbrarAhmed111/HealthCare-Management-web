@@ -14,22 +14,29 @@ npm run typecheck
 npm test           # booking and scheduling rules
 ```
 
-## Data modes
+## Data
 
-`NEXT_PUBLIC_DATA_MODE` (see `.env.example`):
-
-- `mock` (default): built-in sample clinic data stored in the browser (localStorage). Every flow works without a backend. Demo sign-in: any mobile number with code `123456`, or the “Continue as demo patient” button. Staff: `/staff/login`, pick a role.
-- `live`: Supabase Auth (phone OTP for patients, email + password for staff) and this app's API under `/api/v1` (`src/server`), which reads and writes Supabase with the service-role key.
+The app always runs against Supabase: Supabase Auth (phone OTP for patients, email + password for staff) and this app's API under `/api/v1` (`src/server`), which reads and writes Supabase with the service-role key. There is no offline demo mode.
 
 ## Connecting Supabase
 
 1. Create a Supabase project. In **Authentication → Providers**, turn on **Phone** (needs an SMS provider such as Twilio; for testing add test numbers with fixed codes) and **Email**.
 2. In **Authentication → URL configuration**, set the site URL and add `<site>/staff/set-password` to the redirect URLs.
-3. Run `supabase/migrations/20261201000000_init.sql`, then `supabase/seed.sql`, in the SQL editor (or `supabase db push` with the CLI). The seed adds the doctors and weekly hours from `src/lib/data/catalog.ts`; regenerate it with `npm run db:seed-sql` after editing the catalog.
+3. Run the files in `supabase/migrations` in order, then `supabase/seed.sql`, in the SQL editor (or `supabase db push` with the CLI). The seed adds the doctors and weekly hours from `src/lib/data/catalog.ts`; regenerate it with `npm run db:seed-sql` after editing the catalog.
 4. Create the first admin: add a user in **Authentication → Users** (email + password), copy its id, then run:
    `insert into public.staff (id, full_name, email, role) values ('<user id>', 'Your Name', 'you@clinic.com', 'admin');`
    Further staff are invited from **Team** in the dashboard; they get an email to set a password.
-5. Fill `.env.local` from `.env.example` (URL, anon key, service-role key, `LLM_API_URL`) and set `NEXT_PUBLIC_DATA_MODE=live`.
+5. Fill `.env.local` from `.env.example` (URL, anon key, service-role key, `LLM_API_URL`).
+
+### Live updates
+
+`supabase/migrations/*_realtime.sql` adds database triggers that publish small events with Supabase Realtime Broadcast, plus policies on `realtime.messages` that decide who may join each topic. Tables stay server-only. Clients refresh through `/api/v1`, which still checks every permission.
+
+- Chat: new messages, typing and "who's here" for patients and staff, both ways.
+- Alerts: patient notifications and staff alerts (new handoff, online booking or cancellation, call-back request, system error) arrive instantly with a toast, a soft sound (mutable from the bell) and a count in the tab title.
+- Data: handoffs, inbox, appointments, open slots (also for visitors on the booking page), schedules, documents and the audit log refresh on their own.
+
+Client code lives in `src/lib/realtime` (transport, state, sound), `src/components/realtime/realtime-bridge.tsx` (app-wide events) and `src/hooks/realtime.ts` (one chat thread, booking slots). If the realtime connection drops, pages fall back to polling and refresh when it comes back.
 
 Not built yet: Google Calendar sync, SMS/WhatsApp delivery of notifications, and document indexing (documents stay `pending` until the LLM service provides an ingestion endpoint).
 
@@ -45,9 +52,8 @@ src/
   components/        ui primitives, public, patient, staff, chat, booking, shared
   app/api/v1/        clinic API entry; logic in src/server/routes
   server/            API core: auth, role guards, Supabase access, routes
-  lib/api/           service layer (mock + live) and API client
+  lib/api/           service layer and API client
   lib/scheduling.ts  deterministic slot generation and conflict detection
-  lib/mock/          sample database for mock mode
   hooks/queries.ts   TanStack Query hooks (caching, optimistic updates)
   proxy.ts           optimistic route protection (real auth is enforced by the API)
 ```

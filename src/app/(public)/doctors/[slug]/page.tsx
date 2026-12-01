@@ -9,7 +9,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const d = getDoctorBySlug((await params).slug)
   if (!d) return { title: 'Doctor profile' }
-  return { title: `${d.name} — ${d.specialty}`, description: d.bio }
+  return { title: `${d.name} · ${d.specialty}`, description: d.bio }
 }
 
 export default async function DoctorPage({ params }: { params: Promise<{ slug: string }> }) {

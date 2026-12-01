@@ -23,7 +23,7 @@ export function AuthShell({ children, staff }: { children: React.ReactNode; staf
         <div className="absolute bottom-0 left-0 size-80 rounded-full bg-sun-500/20 blur-3xl" />
         <div className="relative flex h-full flex-col justify-end p-14 text-white">
           <p className="font-display text-4xl leading-tight font-semibold tracking-tight text-balance">
-            {staff ? 'Everything your clinic runs on, in one calm workspace.' : 'Your appointments, messages and care — all in one place.'}
+            {staff ? 'Everything your clinic runs on, in one calm workspace.' : 'Your appointments, messages and care, all in one place.'}
           </p>
           <ul className="mt-10 space-y-4 text-brand-100">
             {(staff
@@ -35,7 +35,7 @@ export function AuthShell({ children, staff }: { children: React.ReactNode; staf
               : [
                   [CalendarCheck2, 'Book, reschedule or cancel in seconds'],
                   [MessageCircle, '24/7 AI receptionist in English & Urdu'],
-                  [ShieldCheck, 'No passwords — sign in with a one-time code'],
+                  [ShieldCheck, 'No passwords. Sign in with a one-time code'],
                 ]
             ).map(([Icon, text], i) => {
               const I = Icon as typeof CalendarCheck2

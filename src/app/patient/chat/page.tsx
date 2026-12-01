@@ -8,7 +8,9 @@ import { toast } from 'sonner'
 import { MessageBubble, TypingBubble } from '@/components/chat/message-bubble'
 import { Composer } from '@/components/chat/composer'
 import { Skeleton } from '@/components/ui/primitives'
-import { qk, useConversations, useMessages } from '@/hooks/queries'
+import { mergeMessages, qk, useConversations, useMessages } from '@/hooks/queries'
+import { useConversationLive } from '@/hooks/realtime'
+import { PeopleTyping, PresenceLine } from '@/components/realtime/live'
 import { chatApi } from '@/lib/api/services'
 import { fmt } from '@/lib/time'
 import { cn, uid } from '@/lib/utils'
@@ -23,26 +25,35 @@ function ChatView() {
   const active = params.get('c')
   const conversations = useConversations()
   const current = conversations.data?.find(c => c.id === active)
-  const messages = useMessages(active, current?.status === 'needs_human')
+  const live = useConversationLive(active)
+  // Live stream first; poll only if it isn't connected and staff may reply.
+  const messages = useMessages(active, current?.status === 'needs_human' && !live.joined)
   const [pending, setPending] = useState<Message | null>(null)
   const [typing, setTyping] = useState(false)
+  const baseline = useRef<Set<string>>(new Set())
   const scroller = useRef<HTMLDivElement>(null)
+  const list = messages.data ?? []
+  // Messages that arrived live while the send request is still running.
+  const fresh = pending ? list.filter(m => !baseline.current.has(m.id)) : []
+  const echoed = !!pending && fresh.some(m => m.senderType === 'patient' && m.content === pending.content)
+  const answered = fresh.some(m => m.senderType !== 'patient')
 
   const select = (id: string | null) => router.replace(id ? `/patient/chat?c=${id}` : '/patient/chat?new=1', { scroll: false })
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
-  }, [messages.data?.length, pending, typing])
+  }, [messages.data?.length, pending, typing, live.typers.length])
 
   async function send(text: string) {
     const optimistic: Message = { id: uid(), conversationId: active ?? 'new', senderType: 'patient', content: text, createdAt: new Date().toISOString() }
+    baseline.current = new Set(list.map(m => m.id))
     setPending(optimistic)
     const inHandoff = current?.status === 'needs_human'
     const t = setTimeout(() => !inHandoff && setTyping(true), 250)
     try {
       const res = await chatApi.send(active, text)
       if (!active) select(res.conversationId)
-      qc.setQueryData<Message[]>(qk.messages(res.conversationId), old => [...(old ?? []), ...res.messages])
+      qc.setQueryData<Message[]>(qk.messages(res.conversationId), old => mergeMessages(old, res.messages))
       qc.invalidateQueries({ queryKey: qk.conversations })
       if (res.handoff) toast.success('Your request was sent to clinic staff')
       if (res.error) toast.error(res.error)
@@ -56,7 +67,6 @@ function ChatView() {
   }
 
   const showThread = !!active || params.get('new') === '1'
-  const list = messages.data ?? []
 
   return (
     <div className="-mx-4 grid h-[calc(100dvh-4rem-4.5rem)] overflow-hidden bg-white sm:mx-0 md:h-[calc(100dvh-4rem-3rem)] md:grid-cols-[300px_1fr] md:rounded-3xl md:ring-1 md:ring-ink-200/70">
@@ -111,7 +121,11 @@ function ChatView() {
           )}
           <div className="min-w-0">
             <p className="truncate font-semibold text-ink-950">{current?.status === 'needs_human' ? 'Clinic front desk' : 'AI receptionist'}</p>
-            <p className="text-xs text-ink-500">{current?.status === 'needs_human' ? 'A staff member will reply here' : 'Answers clinic questions and books appointments'}</p>
+            {live.present.some(p => p.kind === 'staff') ? (
+              <PresenceLine present={live.present} viewer="patient" />
+            ) : (
+              <p className="text-xs text-ink-500">{current?.status === 'needs_human' ? 'A staff member will reply here' : 'Answers clinic questions and books appointments'}</p>
+            )}
           </div>
         </header>
 
@@ -136,12 +150,13 @@ function ChatView() {
           {list.map(m => (
             <MessageBubble key={m.id} msg={m} viewer="patient" />
           ))}
-          {pending && <MessageBubble msg={pending} viewer="patient" pending />}
-          <AnimatePresence>{typing && <TypingBubble />}</AnimatePresence>
+          {pending && !echoed && <MessageBubble msg={pending} viewer="patient" pending />}
+          <AnimatePresence>{typing && !answered && <TypingBubble />}</AnimatePresence>
+          <PeopleTyping typers={live.typers} viewer="patient" />
         </div>
 
         <div className="border-t border-ink-100 bg-white p-3 sm:p-4">
-          <Composer onSend={send} busy={!!pending} placeholder={current?.status === 'needs_human' ? 'Write to the clinic team' : 'Ask about timings, fees or appointments'} />
+          <Composer onSend={send} busy={!!pending} onTyping={active ? live.typing : undefined} placeholder={current?.status === 'needs_human' ? 'Write to the clinic team' : 'Ask about timings, fees or appointments'} />
           <p className="mt-2 flex items-center gap-1.5 px-1 text-[11px] text-ink-400">
             <ShieldAlert className="size-3.5" /> Not for emergencies or medical advice. In an emergency call 1122.
           </p>

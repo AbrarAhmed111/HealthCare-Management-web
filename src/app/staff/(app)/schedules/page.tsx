@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AnimatePresence, m } from 'motion/react'
 import { CalendarOff, Plus, RotateCcw, Save, Trash2, TriangleAlert } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { NoAccess, PageHeader } from '@/components/staff/staff-shell'
 import { useAddTimeOff, useDeleteTimeOff, useDoctors, useSaveWindows, useSchedule } from '@/hooks/queries'
 import { schedulesApi, type AppointmentView } from '@/lib/api/services'
-import { can, useSession } from '@/lib/auth/session'
+import { can, canEditSchedule, useSession } from '@/lib/auth/session'
 import { validateWindows } from '@/lib/scheduling'
 import { addDays, clinicDate, clinicTimeToUtc, fmt, WEEKDAYS } from '@/lib/time'
 import { cn, uid } from '@/lib/utils'
@@ -19,19 +19,48 @@ const ORDER: Weekday[] = [1, 2, 3, 4, 5, 6, 0]
 
 function SchedulesView() {
   const params = useSearchParams()
-  const role = useSession(s => (s.session?.kind === 'staff' ? s.session.role : null))
+  const staff = useSession(s => (s.session?.kind === 'staff' ? s.session : null))
+  const role = staff?.role ?? null
+  // A doctor account is pinned to its own profile.
+  const ownId = role === 'doctor' ? (staff?.doctorId ?? '') : null
   const doctors = useDoctors()
-  const [doctorId, setDoctorId] = useState(params.get('doctor') ?? '')
+  const [picked, setDoctorId] = useState(params.get('doctor') ?? '')
+  const doctorId = ownId ?? picked
   useEffect(() => {
-    if (!doctorId && doctors.data?.length) setDoctorId(doctors.data[0].id)
-  }, [doctors.data, doctorId])
+    if (ownId === null && !picked && doctors.data?.length) setDoctorId(doctors.data[0].id)
+  }, [doctors.data, picked, ownId])
   const schedule = useSchedule(doctorId || undefined)
   const doctor = doctors.data?.find(d => d.id === doctorId)
 
   const [draft, setDraft] = useState<ScheduleWindow[]>([])
+  // Hours update live when someone else edits them. Unsaved edits here are never
+  // overwritten: the editor flags the newer version instead.
+  const draftRef = useRef(draft)
+  const baseRef = useRef<string | null>(null) // `${doctorId}|${windows json}` the draft started from
+  const [staleDraft, setStaleDraft] = useState(false)
   useEffect(() => {
-    if (schedule.data) setDraft(schedule.data.windows.map(w => ({ ...w })))
-  }, [schedule.data])
+    draftRef.current = draft
+  }, [draft])
+  const loadServer = () => {
+    if (!schedule.data) return
+    baseRef.current = `${doctorId}|${JSON.stringify(normalize(schedule.data.windows))}`
+    setStaleDraft(false)
+    setDraft(schedule.data.windows.map(w => ({ ...w })))
+  }
+  useEffect(() => {
+    if (!schedule.data) return
+    const server = JSON.stringify(normalize(schedule.data.windows))
+    const mine = JSON.stringify(normalize(draftRef.current))
+    const base = baseRef.current
+    const editing = !!base && base.startsWith(`${doctorId}|`) && mine !== base.slice(doctorId.length + 1)
+    if (editing && mine !== server) {
+      if (base !== `${doctorId}|${server}`) setStaleDraft(true)
+      return
+    }
+    baseRef.current = `${doctorId}|${server}`
+    setStaleDraft(false)
+    setDraft(schedule.data.windows.map(w => ({ ...w })))
+  }, [schedule.data, doctorId])
   const dirty = useMemo(() => JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(schedule.data?.windows ?? [])), [draft, schedule.data])
   const errors = validateWindows(draft)
 
@@ -40,7 +69,7 @@ function SchedulesView() {
   const [checking, setChecking] = useState(false)
   const [timeOffOpen, setTimeOffOpen] = useState(params.get('timeoff') === '1')
 
-  if (role && !can.manageSchedules(role)) return <NoAccess />
+  if (role && !(can.manageSchedules(role) || (ownId && canEditSchedule(staff!, ownId)))) return <NoAccess />
 
   async function startReview(r: NonNullable<typeof review>) {
     setChecking(true)
@@ -59,8 +88,8 @@ function SchedulesView() {
   return (
     <div>
       <PageHeader
-        title="Schedules"
-        description="Weekly working hours, breaks and time off. Changes are checked against booked appointments before saving."
+        title={ownId ? 'My schedule' : 'Schedules'}
+        description={ownId ? 'Your weekly hours, breaks and time off. Changes are checked against your booked appointments before saving.' : 'Weekly working hours, breaks and time off. Changes are checked against booked appointments before saving.'}
         actions={
           <Button variant="secondary" onClick={() => setTimeOffOpen(true)} disabled={!doctorId}>
             <CalendarOff /> Add time off
@@ -68,7 +97,7 @@ function SchedulesView() {
         }
       />
 
-      <div className="scrollbar-none -mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className={cn('scrollbar-none -mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1', ownId !== null && 'hidden')}>
         {doctors.data?.map(d => (
           <button
             key={d.id}
@@ -135,7 +164,8 @@ function SchedulesView() {
               </p>
             )}
             <div className="ml-auto flex gap-2">
-              <Button variant="ghost" disabled={!dirty} onClick={() => setDraft(schedule.data?.windows.map(w => ({ ...w })) ?? [])}>
+              {staleDraft && <p className="text-sm font-medium text-sky-700">Someone just changed these hours. Reset to load their version.</p>}
+              <Button variant="ghost" disabled={!dirty && !staleDraft} onClick={loadServer}>
                 <RotateCcw /> Reset
               </Button>
               <Button disabled={!dirty || errors.length > 0} loading={checking && review === null} onClick={() => startReview({ kind: 'windows' })}>
@@ -148,7 +178,7 @@ function SchedulesView() {
         <TimeOffList doctorId={doctorId} items={schedule.data?.timeOff ?? []} loading={schedule.isLoading} />
       </div>
 
-      <TimeOffDialog open={timeOffOpen} onOpenChange={setTimeOffOpen} doctorId={doctorId} checking={checking} onReview={t => startReview({ kind: 'timeoff', timeOff: t })} />
+      <TimeOffDialog open={timeOffOpen} onOpenChange={setTimeOffOpen} doctorId={doctorId} ownOnly={ownId !== null} checking={checking} onReview={t => startReview({ kind: 'timeoff', timeOff: t })} />
       <ConflictDialog
         review={review}
         affected={affected}
@@ -211,7 +241,22 @@ function TimeOffList({ doctorId, items, loading }: { doctorId: string; items: Ti
   )
 }
 
-function TimeOffDialog({ open, onOpenChange, doctorId, onReview, checking }: { open: boolean; onOpenChange: (o: boolean) => void; doctorId: string; onReview: (t: Omit<TimeOff, 'id'>) => void; checking: boolean }) {
+function TimeOffDialog({
+  open,
+  onOpenChange,
+  doctorId,
+  ownOnly,
+  onReview,
+  checking,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  doctorId: string
+  /** Doctor accounts can only add time off for themselves, never clinic-wide. */
+  ownOnly: boolean
+  onReview: (t: Omit<TimeOff, 'id'>) => void
+  checking: boolean
+}) {
   const today = clinicDate()
   const [kind, setKind] = useState<TimeOff['kind']>('leave')
   const [from, setFrom] = useState(addDays(today, 1))
@@ -235,12 +280,12 @@ function TimeOffDialog({ open, onOpenChange, doctorId, onReview, checking }: { o
                 ['holiday', 'Holiday'],
               ] as const
             ).map(([k, l]) => (
-              <button key={k} onClick={() => (setKind(k), k === 'holiday' && setScope('clinic'))} className={cn('rounded-xl py-2.5 text-sm font-semibold transition', kind === k ? 'bg-ink-950 text-white' : 'bg-ink-50 text-ink-700 hover:bg-ink-100')}>
+              <button key={k} onClick={() => (setKind(k), k === 'holiday' && !ownOnly && setScope('clinic'))} className={cn('rounded-xl py-2.5 text-sm font-semibold transition', kind === k ? 'bg-ink-950 text-white' : 'bg-ink-50 text-ink-700 hover:bg-ink-100')}>
                 {l}
               </button>
             ))}
           </div>
-          {kind === 'holiday' && (
+          {kind === 'holiday' && !ownOnly && (
             <Field label="Applies to">
               <Select value={scope} onChange={e => setScope(e.target.value as typeof scope)}>
                 <option value="clinic">Whole clinic</option>
@@ -281,7 +326,7 @@ function TimeOffDialog({ open, onOpenChange, doctorId, onReview, checking }: { o
               loading={checking}
               onClick={() =>
                 onReview({
-                  doctorId: kind === 'holiday' && scope === 'clinic' ? null : doctorId,
+                  doctorId: kind === 'holiday' && scope === 'clinic' && !ownOnly ? null : doctorId,
                   kind,
                   startsAt: clinicTimeToUtc(from, allDay ? '00:00' : startT),
                   endsAt: allDay ? clinicTimeToUtc(addDays(to, 1), '00:00') : clinicTimeToUtc(to, endT),

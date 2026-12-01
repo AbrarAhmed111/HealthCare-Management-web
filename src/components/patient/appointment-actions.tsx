@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent } from '@/components/ui/overlay'
 import { Skeleton } from '@/components/ui/primitives'
 import { useAvailability, useCancel, useReschedule, useSlots } from '@/hooks/queries'
+import { useAvailabilityLive } from '@/hooks/realtime'
 import type { AppointmentView } from '@/lib/api/services'
 import { fmt } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ export function RescheduleDialog({ appt, open, onOpenChange, onDone }: { appt: A
   const availability = useAvailability(open ? appt.doctorId : undefined)
   const [date, setDate] = useState<string>()
   const [slot, setSlot] = useState<string>()
+  useAvailabilityLive(open) // slots refresh as others book
   const slots = useSlots(open ? appt.doctorId : undefined, date, appt.id)
   const reschedule = useReschedule()
 

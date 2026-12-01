@@ -1,6 +1,8 @@
 'use client'
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { AnimatePresence, m } from 'motion/react'
+import { LiveIndicator } from '@/components/realtime/live'
 import { Headset, RotateCcw, StickyNote, UserCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState, Select, Skeleton, Textarea } from '@/components/ui/primitives'
@@ -37,7 +39,7 @@ function Queue() {
 
   return (
     <div>
-      <PageHeader title="Handoffs" description="Patients the AI receptionist passed to staff. Most urgent first." />
+      <PageHeader title="Handoffs" description="Patients the AI receptionist passed to staff. Most urgent first." actions={<LiveIndicator label />} />
       <Tabs value={tab} onValueChange={v => setTab(v as typeof tab)} className="mb-4">
         <TabsList>
           <TabsTrigger value="open">Open</TabsTrigger>
@@ -49,9 +51,15 @@ function Queue() {
         {isLoading ? (
           Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)
         ) : list.length ? (
-          list.map(h => (
-            <button
+          <AnimatePresence initial={false}>
+          {list.map(h => (
+            <m.button
               key={h.id}
+              layout="position"
+              initial={{ opacity: 0, scale: 0.98, y: -8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               onClick={() => router.replace(`/staff/handoffs?id=${h.id}`)}
               className="relative flex w-full items-center gap-4 overflow-hidden rounded-2xl bg-white p-4 pl-6 text-left ring-1 ring-ink-200/70 transition hover:ring-brand-300"
             >
@@ -66,8 +74,9 @@ function Queue() {
               </div>
               <PriorityBadge priority={h.priority} />
               <HandoffStatusBadge status={h.status} />
-            </button>
-          ))
+            </m.button>
+          ))}
+          </AnimatePresence>
         ) : (
           <div className="rounded-2xl bg-white ring-1 ring-ink-200/70">
             <EmptyState icon={<Headset />} title={tab === 'resolved' ? 'Nothing resolved yet' : 'No open handoffs'} description={tab === 'resolved' ? undefined : 'When a patient asks for a person, it shows up here.'} />
@@ -89,11 +98,21 @@ function HandoffSheet({ h }: { h: HandoffView }) {
   const qc = useQueryClient()
   const [note, setNote] = useState('')
   const [view, setView] = useState<'chat' | 'notes'>('chat')
+  // Someone else picked this up while it was open here (live update).
+  const openedWith = useRef(h.assignedStaffId)
+  const takenBy = h.assignedStaffId && h.assignedStaffId !== me?.staffId && h.assignedStaffId !== openedWith.current ? (h.assigneeName ?? 'A colleague') : null
 
   return (
     <SheetContent title={h.patientName} description={`${maskPhone(h.patientPhone)}, raised ${fmt.relative(h.createdAt)}`} className="max-w-2xl">
       <div className="flex h-full flex-col">
         <div className="space-y-4 border-b border-ink-100 p-5">
+          <AnimatePresence>
+            {takenBy && (
+              <m.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="rounded-xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-800 ring-1 ring-sky-100">
+                {takenBy} just took this handoff.
+              </m.p>
+            )}
+          </AnimatePresence>
           <div className="flex flex-wrap items-center gap-2">
             <PriorityBadge priority={h.priority} />
             <HandoffStatusBadge status={h.status} />

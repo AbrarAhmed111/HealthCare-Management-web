@@ -1,6 +1,8 @@
 'use client'
+import { useEffect } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { ArrowUpRight, CalendarCheck2, CalendarClock, CalendarX2, CircleSlash, Headset, MessagesSquare, Stethoscope, UsersRound } from 'lucide-react'
 import { Card, CardBody, CardHeader, CardTitle, CardDescription, ErrorState, Skeleton, Avatar } from '@/components/ui/primitives'
 import { PageHeader } from '@/components/staff/staff-shell'
@@ -14,6 +16,17 @@ const TrendChart = dynamic(() => import('@/components/staff/charts').then(m => m
 const StatusDonut = dynamic(() => import('@/components/staff/charts').then(m => m.StatusDonut), { ssr: false, loading: () => <Skeleton className="h-40" /> })
 
 export default function StaffDashboard() {
+  const router = useRouter()
+  const role = useSession(s => (s.session?.kind === 'staff' ? s.session.role : null))
+  // Doctors have their own home; the clinic overview is for the front office.
+  useEffect(() => {
+    if (role === 'doctor') router.replace('/staff/my-day')
+  }, [role, router])
+  if (!role || role === 'doctor') return null
+  return <ClinicDashboard />
+}
+
+function ClinicDashboard() {
   const name = useSession(s => s.session?.name ?? '')
   const ov = useOverview()
   const appts = useAllAppointments()

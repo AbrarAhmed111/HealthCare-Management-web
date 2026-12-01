@@ -1,12 +1,15 @@
 'use client'
 import { Suspense, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { AnimatePresence, m } from 'motion/react'
 import { ArrowLeft, MessagesSquare, Search } from 'lucide-react'
 import { Badge, EmptyState, Input, Skeleton } from '@/components/ui/primitives'
 import { NoAccess, PageHeader } from '@/components/staff/staff-shell'
 import { StaffThread } from '@/components/staff/thread'
 import { PriorityBadge } from '@/components/shared/status'
 import { useInbox } from '@/hooks/queries'
+import { useRealtime } from '@/lib/realtime/store'
+import { LiveIndicator } from '@/components/realtime/live'
 import { can, useSession } from '@/lib/auth/session'
 import { fmt } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -26,11 +29,15 @@ function Inbox() {
     [data, filter, q],
   )
   const current = data?.find(c => c.id === active)
+  const seen = useRealtime(s => s.seen)
+  // New patient words since this staff member last opened the thread.
+  const unseen = (c: NonNullable<typeof data>[number]) =>
+    c.id !== active && c.lastMessage?.senderType === 'patient' && (!seen[c.id] || new Date(c.lastMessage.createdAt).toISOString() > seen[c.id])
   if (role && !can.handleConversations(role)) return <NoAccess />
 
   return (
     <div>
-      <PageHeader title="Conversations" description="Every patient chat with the AI receptionist and staff." />
+      <PageHeader title="Conversations" description="Every patient chat with the AI receptionist and staff." actions={<LiveIndicator label />} />
       <div className="grid h-[calc(100dvh-12rem)] min-h-[520px] overflow-hidden rounded-2xl bg-white ring-1 ring-ink-200/70 lg:grid-cols-[340px_1fr]">
         <aside className={cn('flex min-h-0 flex-col border-r border-ink-100', active && 'hidden lg:flex')}>
           <div className="space-y-3 border-b border-ink-100 p-3">
@@ -56,18 +63,28 @@ function Inbox() {
           <ul className="flex-1 overflow-y-auto p-2">
             {isLoading
               ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="m-2 h-16" />)
-              : list.map(c => (
-                  <li key={c.id}>
-                    <button onClick={() => router.replace(`/staff/conversations?c=${c.id}`)} className={cn('w-full rounded-xl px-3 py-3 text-left transition', c.id === active ? 'bg-brand-50' : 'hover:bg-ink-50')}>
-                      <span className="flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold text-ink-950">{c.patientName}</span>
-                        {c.status === 'needs_human' && <span className="size-2 shrink-0 rounded-full bg-sun-400" />}
-                        <span className="ml-auto shrink-0 text-[11px] text-ink-400">{fmt.relative(c.updatedAt)}</span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs text-ink-500">{c.lastMessage?.content}</span>
-                    </button>
-                  </li>
-                ))}
+              : (
+                  <AnimatePresence initial={false}>
+                    {list.map(c => {
+                      const fresh = unseen(c)
+                      return (
+                        <m.li key={c.id} layout="position" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 40 }}>
+                          <button onClick={() => router.replace(`/staff/conversations?c=${c.id}`)} className={cn('w-full rounded-xl px-3 py-3 text-left transition', c.id === active ? 'bg-brand-50' : 'hover:bg-ink-50')}>
+                            <span className="flex items-center gap-2">
+                              <span className={cn('truncate text-sm text-ink-950', fresh ? 'font-bold' : 'font-semibold')}>{c.patientName}</span>
+                              {c.status === 'needs_human' && <span className="size-2 shrink-0 rounded-full bg-sun-400" aria-label="Needs staff" />}
+                              <span className={cn('ml-auto shrink-0 text-[11px]', fresh ? 'font-semibold text-brand-700' : 'text-ink-400')}>{fmt.relative(c.updatedAt)}</span>
+                            </span>
+                            <span className="mt-0.5 flex items-center gap-2">
+                              <span className={cn('truncate text-xs', fresh ? 'font-medium text-ink-800' : 'text-ink-500')}>{c.lastMessage?.content}</span>
+                              {fresh && <span className="ml-auto size-2 shrink-0 rounded-full bg-brand-500" aria-label="New message" />}
+                            </span>
+                          </button>
+                        </m.li>
+                      )
+                    })}
+                  </AnimatePresence>
+                )}
             {!isLoading && !list.length && <li className="p-6 text-center text-sm text-ink-500">No conversations.</li>}
           </ul>
         </aside>

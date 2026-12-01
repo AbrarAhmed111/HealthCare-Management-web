@@ -3,7 +3,7 @@ import { site } from '@/config/site'
 import { ApiError } from '@/lib/api/client'
 import { ruleReply } from '@/lib/chat-rules'
 import type { ChatSendResponse, HandoffPriority, HandoffStatus, Message } from '@/types'
-import { audit, db, isFrontDesk, must, notify, requireActor, requirePatient, requireStaff, toConversation, toHandoff, toMessage } from '../core'
+import { audit, db, isFrontDesk, must, notify, notifyStaff, requireActor, requirePatient, requireStaff, toConversation, toHandoff, toMessage } from '../core'
 import type { Routes } from '../router'
 
 const UUID = /^[0-9a-f-]{36}$/i
@@ -245,6 +245,11 @@ export const chatRoutes: Routes = [
       if (h.status === 'reopened') conv.status = 'needs_human'
       if (patch.assignedStaffId) conv.assigned_staff_id = patch.assignedStaffId
       if (Object.keys(conv).length) await touch(h.conversationId, conv)
+      const href = `/staff/handoffs?id=${h.id}`
+      if (patch.assignedStaffId && patch.assignedStaffId !== current.assignedStaffId && patch.assignedStaffId !== s.staffId)
+        await notifyStaff({ kind: 'handoff_assigned', title: `${s.name} assigned you a handoff`, body: h.reason, href, priority: h.priority }, { staffId: patch.assignedStaffId })
+      if (h.status === 'reopened' && current.status !== 'reopened')
+        await notifyStaff({ kind: 'handoff_reopened', title: 'Handoff reopened', body: h.reason, href, priority: h.priority }, { except: s.staffId })
       await audit(s, 'handoff.update', h.reason, Object.entries(patch).map(([k, v]) => `${k} → ${v}`).join(', '))
     },
   ],

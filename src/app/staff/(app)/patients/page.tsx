@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Avatar, EmptyState, ErrorState, Field, Input, Skeleton } from '@/components/ui/primitives'
 import { Dialog, SheetContent } from '@/components/ui/overlay'
+import { ScrollLoader, useScrollLoad } from '@/components/ui/scroll-loader'
 import { NoAccess, PageHeader } from '@/components/staff/staff-shell'
 import { AppointmentStatusBadge } from '@/components/shared/status'
 import { qk, usePatient, usePatients } from '@/hooks/queries'
@@ -26,6 +27,7 @@ export default function PatientsPage() {
       .filter(p => !s || p.fullName.toLowerCase().replace(/\s/g, '').includes(s) || p.phone.includes(s.replace(/^0/, '')))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }, [data, q])
+  const page = useScrollLoad(rows)
 
   if (role && !can.managePatients(role)) return <NoAccess />
 
@@ -60,7 +62,7 @@ export default function PatientsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
-                {rows.map(p => (
+                {page.visible.map(p => (
                   <tr key={p.id} onClick={() => setSelected(p.id)} className="cursor-pointer hover:bg-brand-50/40">
                     <td className="px-4 py-3">
                       <span className="flex items-center gap-3">
@@ -70,12 +72,13 @@ export default function PatientsPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-600 tabular-nums">{maskPhone(p.phone)}</td>
                     <td className="px-4 py-3 text-ink-800 tabular-nums">{p.appointmentCount}</td>
-                    <td className="px-4 py-3 text-ink-600">{p.lastVisit ? fmt.date(p.lastVisit) : '—'}</td>
+                    <td className="px-4 py-3 text-ink-600">{p.lastVisit ? fmt.date(p.lastVisit) : '-'}</td>
                     <td className="px-4 py-3 text-ink-500">{fmt.shortDate(p.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <ScrollLoader {...page} />
           </div>
         ) : (
           <EmptyState icon={<UsersRound />} title="No patients match" description="Check the spelling or search by phone number." />

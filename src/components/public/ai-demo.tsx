@@ -28,7 +28,7 @@ const scripts = [
       ['patient', 'Mujhe apni appointment cancel karni hai'],
       ['ai', 'Zaroor. Aap ki Dr. Sara Khan ke saath Tuesday 5:30 PM wali appointment cancel kar doon?'],
       ['patient', 'Nahi, kisi insaan se baat karni hai'],
-      ['ai', 'Main ne aap ki request clinic staff ko bhej di hai — woh isi chat mein jawab denge.'],
+      ['ai', 'Main ne aap ki request clinic staff ko bhej di hai, woh isi chat mein jawab denge.'],
     ],
   },
 ] as const

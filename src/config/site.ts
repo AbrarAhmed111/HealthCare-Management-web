@@ -14,7 +14,7 @@ export const site = {
   phone: '+92 51 2345 678',
   phoneHref: 'tel:+92512345678',
   whatsapp: '+92 300 123 4567',
-  email: 'hello@asterhealth.example',
+  email: 'hello@asterhealth.com',
   address: {
     line1: 'Plot 12, Street 5, Jinnah Super',
     line2: 'F-7 Markaz',

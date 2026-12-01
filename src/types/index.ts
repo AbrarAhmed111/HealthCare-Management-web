@@ -12,7 +12,7 @@ export type HandoffStatus = 'pending' | 'assigned' | 'in_progress' | 'resolved' 
 export type HandoffPriority = 'low' | 'normal' | 'high' | 'urgent'
 export type SenderType = 'patient' | 'ai' | 'staff' | 'system'
 export type DocumentStatus = 'pending' | 'processing' | 'indexed' | 'failed'
-export type StaffRole = 'admin' | 'receptionist' | 'schedule_manager'
+export type StaffRole = 'admin' | 'receptionist' | 'schedule_manager' | 'doctor'
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0 = Sunday
 
 export interface Service {
@@ -148,6 +148,18 @@ export interface Notification {
   href?: string
 }
 
+/** In-app alert for one staff member (new handoff, online booking, contact message...). */
+export interface StaffNotification {
+  id: UUID
+  kind: 'handoff' | 'handoff_assigned' | 'handoff_reopened' | 'booking' | 'cancellation' | 'reschedule' | 'contact' | 'system'
+  priority: HandoffPriority
+  title: string
+  body: string
+  href?: string
+  read: boolean
+  createdAt: ISODateTime
+}
+
 export interface KnowledgeDocument {
   id: UUID
   name: string
@@ -165,6 +177,8 @@ export interface StaffMember {
   fullName: string
   email: string
   role: StaffRole
+  /** Set for doctor accounts: the doctor profile this login belongs to. */
+  doctorId?: string
 }
 
 export interface AuditLog {
@@ -195,7 +209,7 @@ export interface FAQ {
 
 export type Session =
   | { kind: 'patient'; userId: UUID; patientId: UUID; name: string; phone: string }
-  | { kind: 'staff'; userId: UUID; staffId: UUID; name: string; email: string; role: StaffRole }
+  | { kind: 'staff'; userId: UUID; staffId: UUID; name: string; email: string; role: StaffRole; doctorId?: string }
 
 // Chat contract (documents/web-plan.md §12.1)
 export interface ChatSendRequest {

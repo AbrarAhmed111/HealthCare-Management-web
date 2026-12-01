@@ -1,8 +1,9 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { Card, CardBody, CardDescription, CardHeader, CardTitle, ErrorState, Skeleton } from '@/components/ui/primitives'
-import { PageHeader } from '@/components/staff/staff-shell'
+import { NoAccess, PageHeader } from '@/components/staff/staff-shell'
 import { useOverview } from '@/hooks/queries'
+import { can, useSession } from '@/lib/auth/session'
 
 const TrendChart = dynamic(() => import('@/components/staff/charts').then(m => m.TrendChart), { ssr: false, loading: () => <Skeleton className="h-56" /> })
 const StatusDonut = dynamic(() => import('@/components/staff/charts').then(m => m.StatusDonut), { ssr: false, loading: () => <Skeleton className="h-56" /> })
@@ -10,6 +11,13 @@ const HBarChart = dynamic(() => import('@/components/staff/charts').then(m => m.
 const ColumnChart = dynamic(() => import('@/components/staff/charts').then(m => m.ColumnChart), { ssr: false, loading: () => <Skeleton className="h-56" /> })
 
 export default function AnalyticsPage() {
+  const role = useSession(s => (s.session?.kind === 'staff' ? s.session.role : null))
+  if (!role) return null
+  if (!can.viewClinicOverview(role)) return <NoAccess />
+  return <Analytics />
+}
+
+function Analytics() {
   const { data, isLoading, isError, refetch } = useOverview()
   if (isError) return <ErrorState onRetry={() => refetch()} />
   const sourceTotals = data?.trend.reduce((s, d) => ({ ai: s.ai + d.ai, portal: s.portal + d.portal, staff: s.staff + d.staff }), { ai: 0, portal: 0, staff: 0 })

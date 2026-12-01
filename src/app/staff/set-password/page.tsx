@@ -8,7 +8,6 @@ import { toast } from 'sonner'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Skeleton } from '@/components/ui/primitives'
-import { isLive } from '@/lib/api/client'
 import { authApi } from '@/lib/api/services'
 import { useSession } from '@/lib/auth/session'
 
@@ -27,10 +26,6 @@ export default function SetPasswordPage() {
 
   // Turn the link's tokens (hash or ?code=) into a session.
   useEffect(() => {
-    if (!isLive) {
-      setState('invalid')
-      return
-    }
     ;(async () => {
       const { getSupabaseBrowser } = await import('@/lib/supabase/client')
       const sb = getSupabaseBrowser()
@@ -38,7 +33,10 @@ export default function SetPasswordPage() {
       const hash = new URLSearchParams(location.hash.slice(1))
       const code = new URLSearchParams(location.search).get('code')
       if (hash.get('access_token') && hash.get('refresh_token')) {
-        const { error } = await sb.auth.setSession({ access_token: hash.get('access_token')!, refresh_token: hash.get('refresh_token')! })
+        const { error } = await sb.auth.setSession({
+          access_token: hash.get('access_token')!,
+          refresh_token: hash.get('refresh_token')!,
+        })
         history.replaceState(null, '', location.pathname)
         return setState(error ? 'invalid' : 'ready')
       }
@@ -73,12 +71,19 @@ export default function SetPasswordPage() {
 
   return (
     <AuthShell staff>
-      <p className="mb-3 inline-flex rounded-full bg-ink-950 px-3 py-1 text-xs font-semibold text-white">Staff portal</p>
-      <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-950">Set your password</h1>
+      <p className="bg-ink-950 mb-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold text-white">
+        Staff portal
+      </p>
+      <h1 className="font-display text-ink-950 text-3xl font-semibold tracking-tight">
+        Set your password
+      </h1>
       {state === 'checking' && <Skeleton className="mt-8 h-48 rounded-2xl" />}
       {state === 'invalid' && (
         <div className="mt-6">
-          <p className="text-ink-600">This link is invalid or has expired. Ask a clinic administrator to send a new invitation, or request a reset link from the sign-in page.</p>
+          <p className="text-ink-600">
+            This link is invalid or has expired. Ask a clinic administrator to send a new
+            invitation, or request a reset link from the sign-in page.
+          </p>
           <Button asChild className="mt-6">
             <Link href="/staff/login">Go to staff sign in</Link>
           </Button>
@@ -86,13 +91,30 @@ export default function SetPasswordPage() {
       )}
       {state === 'ready' && (
         <>
-          <p className="mt-2 text-ink-500">Choose a password with at least 8 characters. You’ll use it with your work email to sign in.</p>
+          <p className="text-ink-500 mt-2">
+            Choose a password with at least 8 characters. You’ll use it with your work
+            email to sign in.
+          </p>
           <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
             <Field label="New password" htmlFor="password">
-              <Input id="password" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} autoFocus />
+              <Input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                autoFocus
+              />
             </Field>
             <Field label="Confirm password" htmlFor="confirm" error={error}>
-              <Input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} aria-invalid={!!error} />
+              <Input
+                id="confirm"
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={e => setConfirm(e.target.value)}
+                aria-invalid={!!error}
+              />
             </Field>
             <Button type="submit" size="lg" className="w-full" loading={loading}>
               {!loading && <KeyRound />} Save password

@@ -2,18 +2,30 @@ import Link from 'next/link'
 import { site } from '@/config/site'
 import { cn } from '@/lib/utils'
 
-export function LogoMark({ className }: { className?: string }) {
+// "Aster bloom": an aster flower whose four large petals form a medical cross,
+// with smaller diagonal petals and a marigold centre. Solid fills only (no
+// gradient ids), so many marks can render on one page without id clashes.
+// Keep src/app/icon.svg in sync with these paths.
+const PETAL = 'M24 21.2C21 18 18.6 14.2 18.6 10.4a5.4 5.4 0 0 1 10.8 0c0 3.8-2.4 7.6-5.4 10.8Z'
+const BUD = 'M24 20.6c-1.8-2-3.2-4.5-3.2-6.9a3.2 3.2 0 0 1 6.4 0c0 2.4-1.4 4.9-3.2 6.9Z'
+
+export function LogoMark({ className, light }: { className?: string; light?: boolean }) {
+  const cross = light ? '#ffffff' : '#0b6e69'
+  const crossAlt = light ? '#d2ede8' : '#14877a'
+  const bud = '#6fc0b3'
   return (
-    <svg viewBox="0 0 32 32" className={cn('size-8', className)} aria-hidden>
-      <defs>
-        <linearGradient id="lm" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3fb3a5" />
-          <stop offset="1" stopColor="#0f4f4a" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="10" fill="url(#lm)" />
-      <path d="M16 7.5c.9 0 1.6.7 1.6 1.6v5.3h5.3a1.6 1.6 0 0 1 0 3.2h-5.3v5.3a1.6 1.6 0 0 1-3.2 0v-5.3H9.1a1.6 1.6 0 0 1 0-3.2h5.3V9.1c0-.9.7-1.6 1.6-1.6Z" fill="#fff" />
-      <circle cx="23.5" cy="8.5" r="2.5" fill="#f88e6f" />
+    <svg viewBox="0 0 48 48" className={cn('size-9', className)} aria-hidden>
+      {[45, 135, 225, 315].map(r => (
+        <path key={r} d={BUD} fill={bud} transform={`rotate(${r} 24 24)`} />
+      ))}
+      {[0, 180].map(r => (
+        <path key={r} d={PETAL} fill={cross} transform={`rotate(${r} 24 24)`} />
+      ))}
+      {[90, 270].map(r => (
+        <path key={r} d={PETAL} fill={crossAlt} transform={`rotate(${r} 24 24)`} />
+      ))}
+      <circle cx="24" cy="24" r="3.6" fill="#f2b632" />
+      <circle cx="22.9" cy="22.9" r="1.1" fill="#fff9e8" />
     </svg>
   )
 }
@@ -21,10 +33,14 @@ export function LogoMark({ className }: { className?: string }) {
 export function Logo({ href = '/', className, light }: { href?: string; className?: string; light?: boolean }) {
   return (
     <Link href={href} className={cn('group inline-flex items-center gap-2.5', className)} aria-label={`${site.name} home`}>
-      <LogoMark className="transition-transform duration-300 group-hover:rotate-[8deg]" />
-      <span className={cn('font-display text-[19px] font-semibold tracking-tight', light ? 'text-white' : 'text-ink-950')}>
-        {site.shortName}
-        <span className={cn('font-sans text-[13px] font-medium', light ? 'text-white/60' : 'text-ink-500')}> Health</span>
+      <LogoMark light={light} className="transition-transform duration-500 ease-out-expo group-hover:rotate-45" />
+      <span className="flex flex-col leading-none">
+        <span className={cn('font-display text-[21px] font-bold tracking-tight', light ? 'text-white' : 'text-ink-950')}>
+          {site.shortName}
+        </span>
+        <span className={cn('mt-1 text-[9.5px] font-semibold tracking-[0.24em] uppercase', light ? 'text-brand-200/80' : 'text-brand-600')}>
+          Health Clinic
+        </span>
       </span>
     </Link>
   )

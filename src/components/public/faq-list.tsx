@@ -41,7 +41,7 @@ export function FaqSearch({ items }: { items: FAQ[] }) {
     <div>
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-400" />
-        <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search questions — e.g. parking, fees, reschedule" className="h-14 rounded-2xl pl-12 text-base shadow-soft" aria-label="Search FAQs" />
+        <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search questions, e.g. parking, fees, reschedule" className="h-14 rounded-2xl pl-12 text-base shadow-soft" aria-label="Search FAQs" />
       </div>
       <div className="scrollbar-none mt-4 flex gap-2 overflow-x-auto pb-1">
         {cats.map(c => (

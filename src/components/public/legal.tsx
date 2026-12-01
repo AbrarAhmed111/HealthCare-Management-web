@@ -3,7 +3,7 @@ import { PageHero } from './section'
 export function LegalPage({ title, updated, sections }: { title: string; updated: string; sections: { h: string; p: string[] }[] }) {
   return (
     <>
-      <PageHero crumb={title} title={title} description={`Last updated ${updated}. Sample text — replace with the clinic’s reviewed policy before launch.`} />
+      <PageHero crumb={title} title={title} description={`Last updated ${updated}. Sample text. Replace with the clinic’s reviewed policy before launch.`} />
       <section className="container-page grid gap-10 pb-24 lg:grid-cols-[220px_1fr]">
         <nav className="hidden h-fit space-y-1 text-sm lg:sticky lg:top-24 lg:block" aria-label="On this page">
           {sections.map((s, i) => (

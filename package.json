@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,md}\"",
     "test": "vitest run",
-    "db:seed-sql": "node scripts/gen-seed.mts"
+    "db:seed-sql": "node scripts/gen-seed.mts",
+    "db:demo": "node --env-file=.env scripts/seed-demo.mts",
+    "db:doctor-logins": "node --env-file=.env scripts/seed-doctor-logins.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

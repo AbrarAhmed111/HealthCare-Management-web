@@ -9,7 +9,7 @@ const bricolage = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-br
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: `${site.name} — Book appointments online`, template: `%s · ${site.name}` },
+  title: { default: `${site.name} · Book appointments online`, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
   openGraph: { type: 'website', siteName: site.name, title: site.name, description: site.description, locale: 'en_PK' },

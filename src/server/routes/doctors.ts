@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/api/client'
 import { findNextAvailable, generateSlots, getAffectedAppointments, validateWindows } from '@/lib/scheduling'
 import { addDays, clinicDate, clinicTimeToUtc, fmt } from '@/lib/time'
 import type { Doctor, ScheduleWindow, TimeOff } from '@/types'
-import { audit, db, isAdmin, isScheduler, must, notify, requireStaff, toAppointment, toDoctor, toTimeOff, toWindow } from '../core'
+import { audit, db, isAdmin, must, notify, ownsDoctor, requireScheduleAccess, requireStaff, toAppointment, toDoctor, toTimeOff, toWindow } from '../core'
 import type { Routes } from '../router'
 import { appointmentViews } from './appointments'
 
@@ -188,8 +188,9 @@ export const doctorRoutes: Routes = [
     'GET',
     '/doctors/:id/schedule',
     async ({ actor, params }) => {
-      requireStaff(await actor())
+      const s = requireStaff(await actor())
       safeId(params.id)
+      if (s.role === 'doctor' && !ownsDoctor(s, params.id)) throw new ApiError('You do not have permission to do that.', 403)
       const [w, t] = await Promise.all([
         db().from('schedule_windows').select('*').eq('doctor_id', params.id),
         db().from('time_off').select('*').or(`doctor_id.eq.${params.id},doctor_id.is.null`).order('starts_at'),
@@ -202,7 +203,7 @@ export const doctorRoutes: Routes = [
     'POST',
     '/doctors/:id/schedule/preview',
     async ({ actor, params, json }) => {
-      requireStaff(await actor(), isScheduler)
+      requireScheduleAccess(await actor(), params.id)
       const change = await json<{ windows?: ScheduleWindow[]; timeOff?: Pick<TimeOff, 'startsAt' | 'endsAt'>[] }>()
       const errors = change.windows ? validateWindows(change.windows) : []
       if (errors.length) throw new ApiError(errors[0])
@@ -216,7 +217,7 @@ export const doctorRoutes: Routes = [
     'PUT',
     '/doctors/:id/schedule',
     async ({ actor, params, json }) => {
-      const me = requireStaff(await actor(), isScheduler)
+      const me = requireScheduleAccess(await actor(), params.id)
       const doctor = await loadDoctor(params.id)
       const body = await json<{ windows: ScheduleWindow[]; cancelIds?: string[] }>()
       const windows = body.windows ?? []
@@ -238,8 +239,9 @@ export const doctorRoutes: Routes = [
     'POST',
     '/time-off',
     async ({ actor, json }) => {
-      const me = requireStaff(await actor(), isScheduler)
       const t = await json<Omit<TimeOff, 'id'> & { cancelIds?: string[] }>()
+      // A doctor adds time off only for themselves; clinic-wide holidays stay with schedulers.
+      const me = requireScheduleAccess(await actor(), t.doctorId ?? null)
       if (!['leave', 'holiday', 'block'].includes(t.kind)) throw new ApiError('Choose a type of time off.')
       if (!(Date.parse(t.endsAt) > Date.parse(t.startsAt))) throw new ApiError('End must be after start.')
       const name = t.doctorId ? (await loadDoctor(t.doctorId)).name : 'All doctors'
@@ -262,7 +264,8 @@ export const doctorRoutes: Routes = [
     'DELETE',
     '/time-off/:id',
     async ({ actor, params }) => {
-      const me = requireStaff(await actor(), isScheduler)
+      const current = must(await db().from('time_off').select('doctor_id').eq('id', params.id).maybeSingle(), 'Time off not found.')
+      const me = requireScheduleAccess(await actor(), current.doctor_id)
       const row = must(await db().from('time_off').delete().eq('id', params.id).select().maybeSingle(), 'Time off not found.')
       const name = row.doctor_id ? (await loadDoctor(row.doctor_id)).name : 'All doctors'
       await audit(me, 'time_off.delete', name, `Removed ${row.kind}`)

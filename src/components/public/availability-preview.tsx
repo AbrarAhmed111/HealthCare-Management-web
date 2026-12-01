@@ -6,6 +6,7 @@ import { CalendarX2 } from 'lucide-react'
 import { DateStrip } from '@/components/booking/date-strip'
 import { Skeleton } from '@/components/ui/primitives'
 import { useAvailability, useSlots } from '@/hooks/queries'
+import { useAvailabilityLive } from '@/hooks/realtime'
 
 /** Read-only live availability on a doctor's profile. Tapping a slot jumps to booking with it preselected. */
 export function AvailabilityPreview({ doctorId }: { doctorId: string }) {
@@ -14,6 +15,7 @@ export function AvailabilityPreview({ doctorId }: { doctorId: string }) {
   useEffect(() => {
     if (!date && days) setDate(days.find(d => d.count > 0)?.date ?? days[0]?.date)
   }, [days, date])
+  useAvailabilityLive() // slots refresh as others book
   const slots = useSlots(doctorId, date)
 
   return (

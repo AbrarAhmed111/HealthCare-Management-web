@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Avatar, EmptyState, ErrorState, Field, Input, Select, Skeleton, Textarea } from '@/components/ui/primitives'
 import { Dialog, DialogContent, SheetContent } from '@/components/ui/overlay'
+import { ScrollLoader, useScrollLoad } from '@/components/ui/scroll-loader'
 import { NoAccess, PageHeader } from '@/components/staff/staff-shell'
 import { AppointmentStatusBadge, SourceBadge, SyncBadge } from '@/components/shared/status'
 import { CancelDialog, RescheduleDialog } from '@/components/patient/appointment-actions'
@@ -36,7 +37,8 @@ function AppointmentsView() {
   const [view, setView] = useState<'list' | 'day'>('list')
 
   const today = clinicDate()
-  const now = Date.now()
+  // Rounded to the minute so `rows` keeps its identity between renders (scroll loader resets on change).
+  const now = Math.floor(Date.now() / 60_000) * 60_000
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
     let list = (data ?? []).filter(
@@ -49,6 +51,7 @@ function AppointmentsView() {
     if (range === 'past') list = list.slice().reverse()
     return list
   }, [data, q, doctor, status, range, today, now])
+  const page = useScrollLoad(rows)
   const current = data?.find(a => a.id === selected)
 
   if (role && !can.manageAppointments(role)) return <NoAccess />
@@ -133,7 +136,7 @@ function AppointmentsView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
-                {rows.slice(0, 200).map(a => (
+                {page.visible.map(a => (
                   <tr key={a.id} onClick={() => setSelected(a.id)} className="cursor-pointer transition-colors hover:bg-brand-50/40">
                     <td className="px-4 py-3">
                       <p className="font-semibold text-ink-950 tabular-nums">{fmt.time(a.startsAt)}</p>
@@ -163,7 +166,7 @@ function AppointmentsView() {
                 ))}
               </tbody>
             </table>
-            {rows.length > 200 && <p className="border-t border-ink-100 p-3 text-center text-xs text-ink-500">Showing first 200. Narrow the filters to see more.</p>}
+            <ScrollLoader {...page} />
           </div>
         ) : (
           <EmptyState icon={<CalendarSearch />} title="No appointments match" description="Try a different date range or clear the filters." />
@@ -208,7 +211,7 @@ function AppointmentSheet({ appt, onClose }: { appt: AppointmentView; onClose: (
             ['Time', `${fmt.time(appt.startsAt)} – ${fmt.time(appt.endsAt)}`],
             ['Doctor', appt.doctor.name],
             ['Specialty', appt.doctor.specialty],
-            ['Patient phone', appt.patient?.phone ?? '—'],
+            ['Patient phone', appt.patient?.phone ?? '-'],
             ['Reason', appt.reason],
           ].map(([k, v]) => (
             <div key={k}>

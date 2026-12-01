@@ -3,7 +3,7 @@ import { site } from '@/config/site'
 import { ApiError } from '@/lib/api/client'
 import { toE164 } from '@/lib/utils'
 import type { Patient, StaffRole } from '@/types'
-import { audit, db, isAdmin, isFrontDesk, must, notify, requireActor, requirePatient, requireStaff, toConversation, toNotification, toPatient, toStaff } from '../core'
+import { audit, db, isAdmin, isFrontDesk, must, notDoctor, notify, requireActor, requirePatient, requireStaff, toConversation, toNotification, toPatient, toStaff, toStaffNotification } from '../core'
 import type { Routes } from '../router'
 import { appointmentViews } from './appointments'
 
@@ -37,7 +37,7 @@ export const peopleRoutes: Routes = [
     '/auth/me',
     async ({ actor }) => {
       const a = requireActor(await actor())
-      if (a.kind === 'staff') return { staff: { id: a.staffId, fullName: a.name, email: a.email, role: a.role }, patient: null }
+      if (a.kind === 'staff') return { staff: { id: a.staffId, fullName: a.name, email: a.email, role: a.role, doctorId: a.doctorId }, patient: null }
       if (a.kind === 'patient') return { staff: null, patient: toPatient(must(await db().from('patients').select('*').eq('id', a.patientId).single())) }
       return { staff: null, patient: null }
     },
@@ -170,12 +170,37 @@ export const peopleRoutes: Routes = [
     },
   ],
 
+  // ------------------------------------------------------------------ staff notifications
+  [
+    'GET',
+    '/staff-notifications/me',
+    async ({ actor }) => {
+      const s = requireStaff(await actor())
+      return must(await db().from('staff_notifications').select('*').eq('staff_id', s.staffId).order('created_at', { ascending: false }).limit(60)).map(toStaffNotification)
+    },
+  ],
+
+  [
+    'POST',
+    '/staff-notifications/me/read',
+    async ({ actor, json }) => {
+      const s = requireStaff(await actor())
+      const { ids } = await json<{ ids: string[] | 'all' }>()
+      let q = db().from('staff_notifications').update({ read: true }).eq('staff_id', s.staffId).eq('read', false)
+      if (ids !== 'all') {
+        if (!Array.isArray(ids) || !ids.every(id => UUID.test(id))) throw new ApiError('Invalid notification ids.')
+        q = q.in('id', ids)
+      }
+      must(await q.select('id'))
+    },
+  ],
+
   // ------------------------------------------------------------------ staff accounts
   [
     'GET',
     '/staff',
     async ({ actor, query }) => {
-      const me = requireStaff(await actor())
+      const me = requireStaff(await actor(), notDoctor)
       const all = query.get('include_inactive') === 'true'
       if (all && !isAdmin(me.role)) throw new ApiError('You do not have permission to do that.', 403)
       let q = db().from('staff').select('*').order('full_name')

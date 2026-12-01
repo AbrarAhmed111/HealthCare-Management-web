@@ -15,7 +15,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         <TriangleAlert className="size-7" />
       </div>
       <h1 className="text-2xl font-semibold tracking-tight text-ink-950">Something went wrong</h1>
-      <p className="mt-2 max-w-md text-ink-500">An unexpected error occurred. Please try again — if it keeps happening, contact the clinic.</p>
+      <p className="mt-2 max-w-md text-ink-500">An unexpected error occurred. Please try again. If it keeps happening, contact the clinic.</p>
       {error.digest && <p className="mt-2 font-mono text-xs text-ink-400">Ref: {error.digest}</p>}
       <div className="mt-7 flex gap-3">
         <Button onClick={reset}>

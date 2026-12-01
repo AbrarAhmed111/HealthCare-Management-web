@@ -5,7 +5,7 @@ import { generateSlots } from '@/lib/scheduling'
 import { clinicDate, fmt } from '@/lib/time'
 import { reference } from '@/lib/utils'
 import type { AppointmentStatus } from '@/types'
-import { audit, db, isFrontDesk, must, notify, requireActor, requireStaff, toAppointment, toDoctor, type Actor } from '../core'
+import { audit, db, isFrontDesk, must, notify, notifyDoctor, notifyStaff, requireActor, requireStaff, toAppointment, toDoctor, type Actor } from '../core'
 import type { Routes } from '../router'
 import { loadDoctor, slotData } from './doctors'
 
@@ -33,7 +33,7 @@ async function viewOne(id: string, withPatient: boolean) {
 async function ownedAppointment(a: Actor, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError('Appointment not found.', 404)
   const row = must(await db().from('appointments').select('*').eq('id', id).maybeSingle())
-  if (!row || (a.kind === 'patient' && row.patient_id !== a.patientId) || a.kind === 'user') throw new ApiError('Appointment not found.', 404)
+  if (!row || (a.kind === 'patient' && row.patient_id !== a.patientId) || (a.kind === 'staff' && a.role === 'doctor' && row.doctor_id !== a.doctorId) || a.kind === 'user') throw new ApiError('Appointment not found.', 404)
   return toAppointment(row)
 }
 
@@ -42,6 +42,12 @@ function requireBooker(a: Actor | null, verb: string) {
   if (s.kind === 'user') throw new ApiError('Please finish setting up your profile first.', 403)
   if (s.kind === 'staff' && !isFrontDesk(s.role)) throw new ApiError(`You do not have permission to ${verb}.`, 403)
   return s
+}
+
+/** Patient-side changes: tell the front desk and, if they have a login, the doctor. */
+async function alertDesk(kind: 'booking' | 'cancellation' | 'reschedule', title: string, body: string, appointmentId: string, doctorId: string) {
+  const href = `/staff/appointments?id=${appointmentId}`
+  await Promise.all([notifyStaff({ kind, title, body, href }), notifyDoctor(doctorId, { kind, title, body, href: '/staff/appointments' })])
 }
 
 export const appointmentRoutes: Routes = [
@@ -59,8 +65,10 @@ export const appointmentRoutes: Routes = [
     'GET',
     '/appointments',
     async ({ actor, query }) => {
-      requireStaff(await actor())
+      const s = requireStaff(await actor())
       let q = db().from('appointments').select(SELECT).order('starts_at')
+      // Doctors only ever see their own list.
+      if (s.role === 'doctor') q = q.eq('doctor_id', s.doctorId ?? '')
       const from = query.get('from')
       const to = query.get('to')
       if (from) q = q.gte('starts_at', from)
@@ -114,6 +122,8 @@ export const appointmentRoutes: Routes = [
       )
       await notify(patientId, { kind: 'booking', title: 'Appointment confirmed', body: `${doctor.name} · ${fmt.dateTime(slot.startsAt)}`, href: `/patient/appointments/${row.id}` })
       if (s.kind === 'staff') await audit(s, 'appointment.create', row.reference, `Booked for patient with ${doctor.name}`)
+      else await alertDesk('booking', 'New online booking', `${s.name} with ${doctor.name} · ${fmt.dateTime(slot.startsAt)}`, row.id, doctor.id)
+      if (s.kind === 'staff') await notifyDoctor(doctor.id, { kind: 'booking', title: 'New booking', body: fmt.dateTime(slot.startsAt), href: '/staff/appointments' }, s.staffId)
       return viewOne(row.id, s.kind === 'staff')
     },
   ],
@@ -130,6 +140,7 @@ export const appointmentRoutes: Routes = [
       const doctor = await loadDoctor(a.doctorId)
       await notify(a.patientId, { kind: 'cancellation', title: 'Appointment cancelled', body: `${doctor.name} · ${fmt.dateTime(a.startsAt)}` })
       if (s.kind === 'staff') await audit(s, 'appointment.cancel', a.reference, `Cancelled appointment with ${doctor.name}`)
+      else await alertDesk('cancellation', 'Patient cancelled', `${s.name} · ${doctor.name} · ${fmt.dateTime(a.startsAt)}`, a.id, doctor.id)
       return viewOne(a.id, s.kind === 'staff')
     },
   ],
@@ -152,6 +163,7 @@ export const appointmentRoutes: Routes = [
       const created = toAppointment(must(res))
       await notify(old.patientId, { kind: 'reschedule', title: 'Appointment rescheduled', body: `${doctor.name} · now ${fmt.dateTime(created.startsAt)}`, href: `/patient/appointments/${created.id}` })
       if (s.kind === 'staff') await audit(s, 'appointment.reschedule', created.reference, `Moved to ${fmt.dateTime(created.startsAt)}`)
+      else await alertDesk('reschedule', 'Patient rescheduled', `${s.name} · ${doctor.name} · now ${fmt.dateTime(created.startsAt)}`, created.id, doctor.id)
       return viewOne(created.id, s.kind === 'staff')
     },
   ],
@@ -160,7 +172,8 @@ export const appointmentRoutes: Routes = [
     'POST',
     '/appointments/:id/status',
     async ({ actor, params, json }) => {
-      const s = requireStaff(await actor(), isFrontDesk)
+      // Front desk marks any visit; a doctor marks their own (ownedAppointment scopes it).
+      const s = requireStaff(await actor(), r => isFrontDesk(r) || r === 'doctor')
       const { status } = await json<{ status: AppointmentStatus }>()
       if (status !== 'completed' && status !== 'no_show') throw new ApiError('Status must be completed or no_show.')
       const a = await ownedAppointment(s, params.id)

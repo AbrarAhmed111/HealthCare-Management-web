@@ -1,9 +1,6 @@
-// API client. In "live" mode every service call goes to this app's own API
-// (/api/v1, see src/server) with the Supabase access token. In "mock" mode the
-// same functions run against the in-browser sample database.
+// API client: every service call goes to this app's own API (/api/v1, see
+// src/server) with the Supabase access token.
 
-export const DATA_MODE = (process.env.NEXT_PUBLIC_DATA_MODE ?? 'mock') as 'mock' | 'live'
-export const isLive = DATA_MODE === 'live'
 const API_URL = '/api/v1'
 
 export class ApiError extends Error {
@@ -28,7 +25,10 @@ async function accessToken(): Promise<string | null> {
   }
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit & { json?: unknown } = {},
+): Promise<T> {
   const token = await accessToken()
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
@@ -49,13 +49,12 @@ export async function apiFetch<T>(path: string, init: RequestInit & { json?: unk
     } catch {
       /* non-JSON error */
     }
-    throw new ApiError(typeof message === 'string' ? message : 'Request failed', res.status, code)
+    throw new ApiError(
+      typeof message === 'string' ? message : 'Request failed',
+      res.status,
+      code,
+    )
   }
   if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
-}
-
-/** Small artificial latency in mock mode so loading states are exercised, but kept snappy. */
-export function mockDelay(ms = 120) {
-  return new Promise(r => setTimeout(r, ms + Math.random() * 60))
 }

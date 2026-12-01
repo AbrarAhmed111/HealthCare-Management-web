@@ -3,7 +3,20 @@ import { useRef, useState } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export function Composer({ onSend, disabled, placeholder = 'Type a message', busy }: { onSend: (text: string) => void; disabled?: boolean; placeholder?: string; busy?: boolean }) {
+/** `onTyping` fires as the user types (true) and when they send or clear the box (false), for live typing indicators. */
+export function Composer({
+  onSend,
+  disabled,
+  placeholder = 'Type a message',
+  busy,
+  onTyping,
+}: {
+  onSend: (text: string) => void
+  disabled?: boolean
+  placeholder?: string
+  busy?: boolean
+  onTyping?: (active: boolean) => void
+}) {
   const [text, setText] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -11,6 +24,7 @@ export function Composer({ onSend, disabled, placeholder = 'Type a message', bus
     const t = text.trim()
     if (!t || disabled || busy) return
     onSend(t)
+    onTyping?.(false)
     setText('')
     requestAnimationFrame(() => {
       if (ref.current) ref.current.style.height = 'auto'
@@ -29,9 +43,11 @@ export function Composer({ onSend, disabled, placeholder = 'Type a message', bus
         aria-label="Message"
         onChange={e => {
           setText(e.target.value)
+          onTyping?.(e.target.value.trim().length > 0)
           e.target.style.height = 'auto'
           e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px'
         }}
+        onBlur={() => text.trim() && onTyping?.(false)}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault()

@@ -74,10 +74,19 @@ export const can = {
   handleConversations: (r: StaffRole) => r === 'admin' || r === 'receptionist',
   manageDocuments: (r: StaffRole) => r === 'admin',
   viewSystem: (r: StaffRole) => r === 'admin',
+  viewClinicOverview: (r: StaffRole) => r !== 'doctor',
 }
+
+/** Schedulers edit any doctor's hours; a doctor edits only their own. */
+export const canEditSchedule = (s: { role: StaffRole; doctorId?: string }, doctorId: string | null | undefined) =>
+  can.manageSchedules(s.role) || (s.role === 'doctor' && !!s.doctorId && s.doctorId === doctorId)
+
+/** Where a staff member lands after sign-in. */
+export const staffHome = (r: StaffRole) => (r === 'doctor' ? '/staff/my-day' : '/staff/dashboard')
 
 export const roleLabel: Record<StaffRole, string> = {
   admin: 'Clinic Administrator',
   receptionist: 'Receptionist',
   schedule_manager: 'Schedule Manager',
+  doctor: 'Doctor',
 }

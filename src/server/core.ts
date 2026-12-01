@@ -12,6 +12,7 @@ import type {
   KnowledgeDocument,
   Message,
   Notification,
+  StaffNotification,
   Patient,
   ScheduleWindow,
   StaffMember,
@@ -58,7 +59,7 @@ export function must(res: { data: unknown; error: { message: string; code?: stri
 
 export type Actor =
   | { kind: 'patient'; userId: string; patientId: string; name: string; phone: string }
-  | { kind: 'staff'; userId: string; staffId: string; name: string; email: string; role: StaffRole }
+  | { kind: 'staff'; userId: string; staffId: string; name: string; email: string; role: StaffRole; doctorId?: string }
   | { kind: 'user'; userId: string; phone?: string; email?: string } // signed in, no profile yet
 
 export async function getActor(req: Request): Promise<Actor | null> {
@@ -71,7 +72,7 @@ export async function getActor(req: Request): Promise<Actor | null> {
   const staff = (await db().from('staff').select('*').eq('id', user.id).maybeSingle()).data
   if (staff) {
     if (!staff.active) throw new ApiError('This account has been deactivated. Contact a clinic administrator.', 403, 'inactive')
-    return { kind: 'staff', userId: user.id, staffId: staff.id, name: staff.full_name, email: staff.email, role: staff.role }
+    return { kind: 'staff', userId: user.id, staffId: staff.id, name: staff.full_name, email: staff.email, role: staff.role, doctorId: staff.doctor_id ?? undefined }
   }
 
   let patient = (await db().from('patients').select('*').eq('user_id', user.id).maybeSingle()).data
@@ -87,6 +88,18 @@ export async function getActor(req: Request): Promise<Actor | null> {
 export const isAdmin = (r: StaffRole) => r === 'admin'
 export const isFrontDesk = (r: StaffRole) => r === 'admin' || r === 'receptionist'
 export const isScheduler = (r: StaffRole) => r === 'admin' || r === 'schedule_manager'
+export const notDoctor = (r: StaffRole) => r !== 'doctor'
+
+type StaffActor = Extract<Actor, { kind: 'staff' }>
+/** Doctor accounts only see and change rows for their own doctor profile. */
+export const ownsDoctor = (s: StaffActor, doctorId: string | null | undefined) => s.role === 'doctor' && !!s.doctorId && s.doctorId === doctorId
+
+/** Schedulers manage every doctor's schedule; a doctor manages only their own. */
+export function requireScheduleAccess(a: Actor | null, doctorId: string | null | undefined) {
+  const s = requireStaff(a)
+  if (isScheduler(s.role) || ownsDoctor(s, doctorId)) return s
+  throw new ApiError('You do not have permission to do that.', 403)
+}
 
 export function requireActor(a: Actor | null) {
   if (!a) throw new ApiError('Please sign in to continue.', 401)
@@ -115,6 +128,33 @@ export async function audit(a: Actor | null, action: string, entity: string, sum
 
 export async function notify(patientId: string, n: Pick<Notification, 'kind' | 'title' | 'body' | 'href'>) {
   await db().from('notifications').insert({ patient_id: patientId, kind: n.kind, title: n.title, body: n.body, href: n.href ?? null })
+}
+
+type StaffAlert = Pick<StaffNotification, 'kind' | 'title' | 'body' | 'href'> & { priority?: StaffNotification['priority'] }
+
+/**
+ * In-app alert for staff (database trigger pushes it live). Goes to every active
+ * member with one of `roles`, or to one `staffId`; `except` skips whoever caused it.
+ * Alerts are best effort: a failure is logged and never fails the request.
+ */
+export async function notifyStaff(n: StaffAlert, to: { roles?: StaffRole[]; staffId?: string; except?: string } = {}) {
+  const { error } = await db().rpc('notify_staff', {
+    p_kind: n.kind,
+    p_title: n.title,
+    p_body: n.body,
+    p_href: n.href ?? null,
+    p_priority: n.priority ?? 'normal',
+    p_roles: to.roles ?? ['admin', 'receptionist'],
+    p_staff_id: to.staffId ?? null,
+    p_except: to.except ?? null,
+  })
+  if (error) console.error('[api] staff alert failed', error)
+}
+
+/** Staff alert for the doctor whose calendar changed (doctor logins only). */
+export async function notifyDoctor(doctorId: string, n: StaffAlert, except?: string) {
+  const { data } = await db().from('staff').select('id').eq('doctor_id', doctorId).eq('active', true).maybeSingle()
+  if (data && data.id !== except) await notifyStaff(n, { staffId: data.id })
 }
 
 // ------------------------------------------------------------------ mappers
@@ -198,6 +238,17 @@ export const toNotification = (r: Row): Notification => ({
   createdAt: iso(r.created_at),
 })
 
+export const toStaffNotification = (r: Row): StaffNotification => ({
+  id: r.id,
+  kind: r.kind,
+  priority: r.priority,
+  title: r.title,
+  body: r.body,
+  href: opt(r.href),
+  read: r.read,
+  createdAt: iso(r.created_at),
+})
+
 export const toConversation = (r: Row): Conversation => ({
   id: r.id,
   patientId: r.patient_id,
@@ -234,6 +285,7 @@ export const toStaff = (r: Row): StaffMember & { active: boolean } => ({
   fullName: r.full_name,
   email: r.email,
   role: r.role,
+  doctorId: opt(r.doctor_id),
   active: r.active,
 })
 

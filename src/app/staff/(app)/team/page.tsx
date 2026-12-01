@@ -16,6 +16,7 @@ const roleHelp: Record<StaffRole, string> = {
   admin: 'Everything, including staff, doctors and documents',
   receptionist: 'Appointments, patients, conversations and handoffs',
   schedule_manager: 'Doctor schedules and time off',
+  doctor: 'Their own appointments, hours and time off',
 }
 
 export default function TeamPage() {
@@ -78,6 +79,9 @@ export default function TeamPage() {
                     </p>
                     <p className="truncate text-sm text-ink-500">{s.email}</p>
                   </div>
+                  {s.role === 'doctor' ? (
+                    <Badge tone="neutral">{roleLabel.doctor}</Badge>
+                  ) : (
                   <Select value={s.role} disabled={self || setRole.isPending} onChange={e => setRole.mutate({ id: s.id, role: e.target.value as StaffRole })} className="h-9 w-auto text-sm" aria-label={`Role for ${s.fullName}`}>
                     {roles.map(r => (
                       <option key={r} value={r}>
@@ -85,6 +89,7 @@ export default function TeamPage() {
                       </option>
                     ))}
                   </Select>
+                  )}
                   <label className="flex items-center gap-2 text-sm text-ink-600">
                     <Switch checked={s.active} disabled={self || setActive.isPending} onCheckedChange={v => setActive.mutate({ id: s.id, active: v })} aria-label={`${s.fullName} can sign in`} />
                     Can sign in

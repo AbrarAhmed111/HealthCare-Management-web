@@ -52,7 +52,9 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
                   <n.icon className="relative size-4" />
                   <span className="relative">{n.label}</span>
                   {n.href === '/patient/notifications' && unread > 0 && (
-                    <span className="relative flex h-5 min-w-5 items-center justify-center rounded-full bg-sun-400 px-1.5 text-[11px] font-bold text-ink-950">{unread}</span>
+                    <m.span key={unread} initial={{ scale: 0.5 }} animate={{ scale: 1 }} className="relative flex h-5 min-w-5 items-center justify-center rounded-full bg-sun-400 px-1.5 text-[11px] font-bold text-ink-950">
+                      {unread}
+                    </m.span>
                   )}
                 </Link>
               )
@@ -125,7 +127,11 @@ function TabLink({ href, label, icon: Icon, active, badge = 0 }: { href: string;
     <Link href={href} className={cn('relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition-colors', active ? 'text-brand-700' : 'text-ink-500')}>
       <Icon className="size-5" />
       {label}
-      {badge > 0 && <span className="absolute top-1.5 left-1/2 ml-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-sun-400 px-1 text-[10px] font-bold text-ink-950">{badge}</span>}
+      {badge > 0 && (
+        <m.span key={badge} initial={{ scale: 0.5 }} animate={{ scale: 1 }} className="absolute top-1.5 left-1/2 ml-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-sun-400 px-1 text-[10px] font-bold text-ink-950">
+          {badge}
+        </m.span>
+      )}
     </Link>
   )
 }

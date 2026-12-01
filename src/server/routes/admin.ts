@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { ApiError } from '@/lib/api/client'
 import { buildOverview } from '@/lib/overview'
 import { toE164 } from '@/lib/utils'
-import { audit, db, isAdmin, must, requireStaff, toAudit, toDocument, toSystemEvent } from '../core'
+import { audit, db, isAdmin, must, notDoctor, notifyStaff, requireStaff, toAudit, toDocument, toSystemEvent } from '../core'
 import type { Routes } from '../router'
 
 const UUID = /^[0-9a-f-]{36}$/i
@@ -77,6 +77,7 @@ export const adminRoutes: Routes = [
       const recent = await db().from('contact_messages').select('id', { count: 'exact', head: true }).eq('phone', phone).gt('created_at', new Date(Date.now() - 3600_000).toISOString())
       if ((recent.count ?? 0) >= 3) throw new ApiError('We’ve received your messages. The front desk will call you back soon.', 429)
       must(await db().from('contact_messages').insert({ name, phone, topic: String(b.topic ?? 'general').slice(0, 40), message }).select('id').single())
+      await notifyStaff({ kind: 'contact', title: `Call back ${name}`, body: `${phone} · ${message.slice(0, 120)}` })
     },
   ],
 
@@ -85,7 +86,7 @@ export const adminRoutes: Routes = [
     'GET',
     '/dashboard/overview',
     async ({ actor }) => {
-      requireStaff(await actor())
+      requireStaff(await actor(), notDoctor)
       const [a, d, p, h, c] = await Promise.all([
         db().from('appointments').select('doctor_id, status, starts_at, created_at, source').limit(20000),
         db().from('doctors').select('id, name, active'),
@@ -104,7 +105,7 @@ export const adminRoutes: Routes = [
     },
   ],
 
-  ['GET', '/audit-logs', async ({ actor }) => (requireStaff(await actor()), must(await db().from('audit_logs').select('*').order('created_at', { ascending: false }).limit(300)).map(toAudit))],
+  ['GET', '/audit-logs', async ({ actor }) => (requireStaff(await actor(), notDoctor), must(await db().from('audit_logs').select('*').order('created_at', { ascending: false }).limit(300)).map(toAudit))],
 
   ['GET', '/system/events', async ({ actor }) => (requireStaff(await actor(), isAdmin), must(await db().from('system_events').select('*').order('created_at', { ascending: false }).limit(100)).map(toSystemEvent))],
 

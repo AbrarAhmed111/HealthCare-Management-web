@@ -13,12 +13,14 @@ import {
   patientsApi,
   schedulesApi,
   staffInboxApi,
+  staffNotificationsApi,
   type AppointmentView,
   type BookInput,
   type DoctorInput,
 } from '@/lib/api/services'
 import { useSession } from '@/lib/auth/session'
-import type { Doctor, HandoffPriority, HandoffStatus, Notification, ScheduleWindow, TimeOff } from '@/types'
+import { quietFor, useLivePoll } from '@/lib/realtime/store'
+import type { Doctor, HandoffPriority, HandoffStatus, Message, Notification, ScheduleWindow, StaffNotification, TimeOff } from '@/types'
 
 export const qk = {
   doctors: ['doctors'] as const,
@@ -30,6 +32,7 @@ export const qk = {
   allAppointments: ['appointments', 'all'] as const,
   me: ['patient', 'me'] as const,
   notifications: ['notifications'] as const,
+  staffNotifications: ['staff-notifications'] as const,
   conversations: ['conversations', 'me'] as const,
   messages: (id: string) => ['messages', id] as const,
   inbox: ['inbox'] as const,
@@ -70,7 +73,8 @@ export const useNextAvailable = (doctorId: string) =>
 export const useMyAppointments = () => useQuery({ queryKey: qk.myAppointments, queryFn: appointmentsApi.mine, enabled: useAuthed() })
 export const useAppointment = (id: string) => useQuery({ queryKey: qk.appointment(id), queryFn: () => appointmentsApi.get(id), enabled: useAuthed() })
 export const useMe = () => useQuery({ queryKey: qk.me, queryFn: patientsApi.me, enabled: useAuthed() })
-export const useNotifications = () => useQuery({ queryKey: qk.notifications, queryFn: notificationsApi.mine, enabled: useAuthed(), refetchInterval: 30_000 })
+// Live updates arrive over Realtime (see components/realtime). Polling only runs while that connection is down.
+export const useNotifications = () => useQuery({ queryKey: qk.notifications, queryFn: notificationsApi.mine, enabled: useAuthed(), refetchInterval: useLivePoll(30_000) })
 
 function invalidateAppointments(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['appointments'] })
@@ -85,6 +89,7 @@ export function useBook() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (input: BookInput) => appointmentsApi.book(input),
+    onMutate: () => quietFor('booking'),
     onSuccess: appt => {
       qc.setQueryData(qk.appointment(appt.id), appt)
       invalidateAppointments(qc)
@@ -101,6 +106,7 @@ export function useCancel() {
   return useMutation({
     mutationFn: (id: string) => appointmentsApi.cancel(id),
     onMutate: async id => {
+      quietFor('cancellation')
       await qc.cancelQueries({ queryKey: qk.myAppointments })
       const prev = qc.getQueryData<AppointmentView[]>(qk.myAppointments)
       qc.setQueryData<AppointmentView[]>(qk.myAppointments, list => list?.map(a => (a.id === id ? { ...a, status: 'cancelled' } : a)))
@@ -119,6 +125,7 @@ export function useReschedule() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, startsAt }: { id: string; startsAt: string }) => appointmentsApi.reschedule(id, startsAt),
+    onMutate: () => quietFor('reschedule'),
     onSuccess: () => toast.success('Appointment rescheduled'),
     onError,
     onSettled: () => invalidateAppointments(qc),
@@ -168,6 +175,20 @@ export function useMarkRead() {
 }
 
 // ---------- chat
+const ts = (m: Message) => new Date(m.createdAt).getTime()
+const sortMessages = (list: Message[]) => list.slice().sort((a, b) => ts(a) - ts(b))
+
+/** Adds messages to a cached thread, skipping ones already there (live events and HTTP replies overlap). */
+export function mergeMessages(old: Message[] | undefined, incoming: Message[]): Message[] {
+  const seen = new Set((old ?? []).map(m => m.id))
+  const add = incoming.filter(m => !seen.has(m.id)).map(m => ({ ...m, createdAt: new Date(m.createdAt).toISOString() }))
+  if (!add.length) return old ?? []
+  // The stored copy replaces its optimistic placeholder ("tmp-" id).
+  const kept = (old ?? []).filter(o => !(isOptimistic(o) && add.some(a => a.senderType === o.senderType && a.content === o.content)))
+  return sortMessages([...kept, ...add])
+}
+export const isOptimistic = (m: Message) => m.id.startsWith('tmp-')
+
 export const useConversations = () => useQuery({ queryKey: qk.conversations, queryFn: chatApi.conversations, enabled: useAuthed() })
 export const useMessages = (id?: string | null, poll = false) =>
   useQuery({
@@ -175,14 +196,28 @@ export const useMessages = (id?: string | null, poll = false) =>
     queryFn: () => chatApi.messages(id!),
     enabled: useAuthed() && !!id,
     refetchInterval: poll ? 5_000 : false,
+    select: sortMessages,
   })
 
 // ---------- staff
 export const useAllAppointments = () => useQuery({ queryKey: qk.allAppointments, queryFn: appointmentsApi.all, enabled: useAuthed() })
 export const usePatients = () => useQuery({ queryKey: qk.patients, queryFn: patientsApi.list, enabled: useAuthed() })
 export const usePatient = (id?: string | null) => useQuery({ queryKey: qk.patient(id ?? ''), queryFn: () => patientsApi.get(id!), enabled: useAuthed() && !!id })
-export const useInbox = () => useQuery({ queryKey: qk.inbox, queryFn: staffInboxApi.conversations, enabled: useAuthed(), refetchInterval: 15_000 })
-export const useHandoffs = () => useQuery({ queryKey: qk.handoffs, queryFn: staffInboxApi.handoffs, enabled: useAuthed(), refetchInterval: 15_000 })
+export const useInbox = (enabled = true) => useQuery({ queryKey: qk.inbox, queryFn: staffInboxApi.conversations, enabled: useAuthed() && enabled, refetchInterval: useLivePoll(15_000) })
+export const useHandoffs = (enabled = true) => useQuery({ queryKey: qk.handoffs, queryFn: staffInboxApi.handoffs, enabled: useAuthed() && enabled, refetchInterval: useLivePoll(15_000) })
+export const useStaffNotifications = () =>
+  useQuery({ queryKey: qk.staffNotifications, queryFn: staffNotificationsApi.mine, enabled: useSession(s => s.session?.kind === 'staff' && s.hydrated), refetchInterval: useLivePoll(60_000) })
+
+export function useMarkStaffRead() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[] | 'all') => staffNotificationsApi.markRead(ids),
+    onMutate: ids => {
+      qc.setQueryData<StaffNotification[]>(qk.staffNotifications, l => l?.map(n => (ids === 'all' || ids.includes(n.id) ? { ...n, read: true } : n)))
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.staffNotifications }),
+  })
+}
 export const useHandoffNotes = (id?: string | null) => useQuery({ queryKey: qk.handoffNotes(id ?? ''), queryFn: () => staffInboxApi.notes(id!), enabled: !!id })
 export const useStaff = () => useQuery({ queryKey: qk.staff, queryFn: staffInboxApi.staff, enabled: useAuthed(), staleTime: 10 * 60_000 })
 export const useSchedule = (doctorId?: string) => useQuery({ queryKey: qk.schedule(doctorId ?? ''), queryFn: () => schedulesApi.get(doctorId!), enabled: useAuthed() && !!doctorId })
@@ -195,12 +230,23 @@ export function useStaffReply() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ conversationId, content }: { conversationId: string; content: string }) => staffInboxApi.reply(conversationId, content),
+    // Show the reply at once; the stored message replaces it when it arrives.
+    onMutate: ({ conversationId, content }) => {
+      const s = useSession.getState().session
+      const temp: Message = { id: `tmp-${Date.now()}`, conversationId, senderType: 'staff', senderName: s?.name, content: content.trim(), createdAt: new Date().toISOString() }
+      qc.setQueryData<Message[]>(qk.messages(conversationId), old => [...(old ?? []), temp])
+      return { tempId: temp.id }
+    },
+    onError: (e, v, ctx) => {
+      qc.setQueryData<Message[]>(qk.messages(v.conversationId), old => old?.filter(m => m.id !== ctx?.tempId))
+      onError(e)
+    },
     onSuccess: (_d, v) => {
+      // The refetch swaps the placeholder for the stored message.
       qc.invalidateQueries({ queryKey: qk.messages(v.conversationId) })
       qc.invalidateQueries({ queryKey: qk.inbox })
       qc.invalidateQueries({ queryKey: qk.handoffs })
     },
-    onError,
   })
 }
 

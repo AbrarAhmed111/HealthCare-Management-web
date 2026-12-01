@@ -8,6 +8,9 @@ import { DateStrip } from './date-strip'
 import { Button } from '@/components/ui/button'
 import { Avatar, Field, Input, Skeleton, Textarea } from '@/components/ui/primitives'
 import { useAvailability, useBook, useDoctors, useSlots } from '@/hooks/queries'
+import { useAvailabilityLive } from '@/hooks/realtime'
+import { isQuiet } from '@/lib/realtime/store'
+import { toast } from 'sonner'
 import { useSession } from '@/lib/auth/session'
 import { services } from '@/lib/data/catalog'
 import { fmt } from '@/lib/time'
@@ -51,10 +54,18 @@ export function BookingWizard({ portal = false }: { portal?: boolean }) {
     if (doctorId && !date && availability.data) setDate(availability.data.find(d => d.count > 0)?.date)
   }, [availability.data, date, doctorId])
 
-  // If the preselected slot disappears (taken), drop it.
+  // Slots refresh live as other people book, so a taken time disappears on its own.
+  useAvailabilityLive()
+
+  // If the chosen slot disappears (someone else took it), drop it and say so.
   useEffect(() => {
-    if (slot && slots.data && !slots.data.some(s => s.startsAt === slot)) setSlot(undefined)
-  }, [slots.data, slot])
+    if (!slot || !slots.data || slots.isFetching || slots.data.some(s => s.startsAt === slot)) return
+    setSlot(undefined)
+    if (!book.isPending && !book.isSuccess && !isQuiet('booking')) {
+      toast.warning('That time was just booked by someone else', { description: 'Please pick another time. Everything else is saved.', id: 'slot-taken' })
+      setStep(s => Math.min(s, 1))
+    }
+  }, [slots.data, slots.isFetching, slot, book.isPending, book.isSuccess])
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -254,7 +265,7 @@ export function BookingWizard({ portal = false }: { portal?: boolean }) {
                       <LogIn className="size-5" />
                     </span>
                     <p className="mt-4 text-lg font-semibold text-ink-950">Sign in to confirm</p>
-                    <p className="mt-1 text-ink-500">We’ll hold your selection while you sign in with your mobile number — it takes 30 seconds.</p>
+                    <p className="mt-1 text-ink-500">We’ll hold your selection while you sign in with your mobile number. It takes 30 seconds.</p>
                     <div className="mt-6 flex flex-wrap gap-3">
                       <Button asChild size="lg">
                         <Link href={`/login?next=${encodeURIComponent(returnUrl)}`}>Sign in / create account</Link>
@@ -325,17 +336,17 @@ export function BookingWizard({ portal = false }: { portal?: boolean }) {
                   <Avatar name={doctor.name} accent={doctor.accent} size={24} /> {doctor.name}
                 </span>
               ) : (
-                '—'
+                '-'
               )}
             </SummaryRow>
             <SummaryRow icon={<CalendarCheck2 />} label="Date">
-              {selectedSlot ? fmt.longDate(selectedSlot.startsAt) : date ? fmt.day(date) : '—'}
+              {selectedSlot ? fmt.longDate(selectedSlot.startsAt) : date ? fmt.day(date) : '-'}
             </SummaryRow>
             <SummaryRow icon={<Clock />} label="Time">
-              {selectedSlot ? `${selectedSlot.label} · ${doctor?.appointmentDuration} min` : '—'}
+              {selectedSlot ? `${selectedSlot.label} · ${doctor?.appointmentDuration} min` : '-'}
             </SummaryRow>
             <SummaryRow icon={<Wallet />} label="Fee (pay at clinic)">
-              {doctor ? formatCurrency(doctor.consultationFee) : '—'}
+              {doctor ? formatCurrency(doctor.consultationFee) : '-'}
             </SummaryRow>
           </div>
         </div>
