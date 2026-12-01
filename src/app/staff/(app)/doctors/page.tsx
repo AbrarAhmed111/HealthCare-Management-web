@@ -1,6 +1,10 @@
 'use client'
+import { useState } from 'react'
 import Link from 'next/link'
-import { CalendarCheck2, CalendarClock, Link2, Star } from 'lucide-react'
+import { CalendarCheck2, CalendarClock, Link2, Pencil, Plus, Star } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { DoctorFormDialog } from '@/components/staff/doctor-form'
+import type { Doctor } from '@/types'
 import { Avatar, Badge, ErrorState, Select, Skeleton } from '@/components/ui/primitives'
 import { Switch, Tooltip } from '@/components/ui/overlay'
 import { PageHeader } from '@/components/staff/staff-shell'
@@ -15,12 +19,23 @@ export default function StaffDoctorsPage() {
   const { data, isLoading, isError, refetch } = useDoctors()
   const appts = useAllAppointments()
   const update = useUpdateDoctor()
+  const [editing, setEditing] = useState<Doctor | null | 'new'>(null)
 
   const upcomingFor = (id: string) => (appts.data ?? []).filter(a => a.doctorId === id && a.status === 'booked' && Date.parse(a.startsAt) > Date.now()).length
 
   return (
     <div>
-      <PageHeader title="Doctors" description={admin ? 'Profiles, visit length, availability and calendar connection.' : 'View doctor profiles and availability. Editing requires an administrator.'} />
+      <PageHeader
+        title="Doctors"
+        description={admin ? 'Profiles, visit length, availability and calendar connection.' : 'View doctor profiles and availability. Editing requires an administrator.'}
+        actions={
+          admin && (
+            <Button onClick={() => setEditing('new')}>
+              <Plus /> Add doctor
+            </Button>
+          )
+        }
+      />
       {isError && <ErrorState onRetry={() => refetch()} />}
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {isLoading
@@ -78,6 +93,11 @@ export default function StaffDoctorsPage() {
                 <div className="mt-4 flex items-center justify-between gap-3 border-t border-ink-100 pt-4">
                   <NextAvailable doctorId={d.id} />
                   <div className="flex gap-1">
+                    {admin && (
+                      <button onClick={() => setEditing(d)} className="rounded-lg p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`Edit ${d.name}`}>
+                        <Pencil className="size-4" />
+                      </button>
+                    )}
                     <Link href={`/staff/schedules?doctor=${d.id}`} className="rounded-lg p-2 text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label="Schedule">
                       <CalendarClock className="size-4" />
                     </Link>
@@ -89,6 +109,7 @@ export default function StaffDoctorsPage() {
               </article>
             ))}
       </div>
+      <DoctorFormDialog open={editing !== null} onOpenChange={o => !o && setEditing(null)} doctor={editing === 'new' ? null : editing} />
     </div>
   )
 }

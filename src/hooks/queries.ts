@@ -15,9 +15,10 @@ import {
   staffInboxApi,
   type AppointmentView,
   type BookInput,
+  type DoctorInput,
 } from '@/lib/api/services'
 import { useSession } from '@/lib/auth/session'
-import type { HandoffPriority, HandoffStatus, Notification, ScheduleWindow, TimeOff } from '@/types'
+import type { Doctor, HandoffPriority, HandoffStatus, Notification, ScheduleWindow, TimeOff } from '@/types'
 
 export const qk = {
   doctors: ['doctors'] as const,
@@ -291,4 +292,17 @@ export function useDocumentActions() {
     remove: useMutation({ mutationFn: documentsApi.remove, onSuccess: () => { toast.success('Document deleted'); done() }, onError }),
     reindex: useMutation({ mutationFn: documentsApi.reindex, onSuccess: () => { toast.success('Re-indexing queued'); done() }, onError }),
   }
+}
+
+export function useSaveDoctor() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { id?: string; input: DoctorInput }) => (v.id ? doctorsApi.edit(v.id, v.input) : doctorsApi.create(v.input)),
+    onSuccess: (_d, v) => {
+      toast.success(v.id ? 'Doctor profile saved' : 'Doctor added')
+      qc.invalidateQueries({ queryKey: qk.doctors })
+      qc.invalidateQueries({ queryKey: ['appointments'] })
+    },
+    onError,
+  })
 }
