@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { PageHero } from '@/components/public/section'
 import { DoctorsBrowser } from '@/components/public/doctors-browser'
@@ -18,9 +17,7 @@ export default function DoctorsPage() {
         description="Every profile shows live availability. Pick a doctor, choose a time, and you’re booked."
       />
       <section className="container-page pb-24">
-        <Suspense>
-          <DoctorsBrowser doctors={doctors} />
-        </Suspense>
+        <DoctorsBrowser doctors={doctors} />
       </section>
     </>
   )

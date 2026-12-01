@@ -3,13 +3,15 @@ import { useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { DoctorCard } from './doctor-card'
 import { cn } from '@/lib/utils'
+import { useDoctors } from '@/hooks/queries'
 import type { Doctor } from '@/types'
 
 /**
  * Slow, continuous doctor carousel. Pauses on hover/focus, has a visible
  * pause control, and stops entirely for prefers-reduced-motion (then scrolls manually).
  */
-export function DoctorsMarquee({ doctors, seconds = 70 }: { doctors: Doctor[]; seconds?: number }) {
+export function DoctorsMarquee({ doctors: initial, seconds = 70 }: { doctors: Doctor[]; seconds?: number }) {
+  const doctors = (useDoctors(initial).data ?? initial).filter(d => d.active)
   const [paused, setPaused] = useState(false)
   const loop = [...doctors, ...doctors]
 

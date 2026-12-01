@@ -1,25 +1,30 @@
 'use client'
-import { useMemo, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, m } from 'motion/react'
 import { Search, SearchX } from 'lucide-react'
 import { DoctorCard } from './doctor-card'
 import { EmptyState, Input } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
+import { useDoctors } from '@/hooks/queries'
 import type { Doctor } from '@/types'
 
-export function DoctorsBrowser({ doctors }: { doctors: Doctor[] }) {
-  const params = useSearchParams()
-  const router = useRouter()
+export function DoctorsBrowser({ doctors: initial }: { doctors: Doctor[] }) {
+  const doctors = useDoctors(initial).data ?? initial
   const [q, setQ] = useState('')
-  const specialty = params.get('specialty') ?? 'All'
+  const [specialty, setSpecialtyState] = useState('All')
+  // Read the filter after hydration so the full list is server-rendered (fast first paint, SEO).
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get('specialty')
+    if (s) setSpecialtyState(s)
+  }, [])
   const specialties = ['All', ...Array.from(new Set(doctors.map(d => d.specialty)))]
 
   const setSpecialty = (s: string) => {
-    const sp = new URLSearchParams(params)
-    if (s === 'All') sp.delete('specialty')
-    else sp.set('specialty', s)
-    router.replace(`?${sp.toString()}`, { scroll: false })
+    setSpecialtyState(s)
+    const url = new URL(window.location.href)
+    if (s === 'All') url.searchParams.delete('specialty')
+    else url.searchParams.set('specialty', s)
+    window.history.replaceState(null, '', url)
   }
 
   const list = useMemo(() => {

@@ -39,6 +39,7 @@ export const qk = {
   patients: ['patients'] as const,
   patient: (id: string) => ['patients', id] as const,
   schedule: (doctorId: string) => ['schedule', doctorId] as const,
+  hours: (doctorId: string) => ['hours', doctorId] as const,
   documents: ['documents'] as const,
   overview: ['overview'] as const,
   audit: ['audit'] as const,
@@ -49,7 +50,10 @@ const onError = (e: unknown) => toast.error(e instanceof Error ? e.message : 'So
 const useAuthed = () => useSession(s => !!s.session && s.hydrated)
 
 // ---------- public / shared
-export const useDoctors = () => useQuery({ queryKey: qk.doctors, queryFn: doctorsApi.list, staleTime: 5 * 60_000 })
+export const useDoctors = (initialData?: Doctor[]) =>
+  useQuery({ queryKey: qk.doctors, queryFn: doctorsApi.list, staleTime: 5 * 60_000, initialData, initialDataUpdatedAt: initialData ? 0 : undefined })
+export const useDoctorHours = (doctorId: string, initialData?: ScheduleWindow[]) =>
+  useQuery({ queryKey: qk.hours(doctorId), queryFn: () => doctorsApi.hours(doctorId), staleTime: 60_000, initialData, initialDataUpdatedAt: initialData ? 0 : undefined })
 export const useSlots = (doctorId?: string, date?: string, ignore?: string) =>
   useQuery({
     queryKey: qk.slots(doctorId ?? '', date ?? '', ignore),
@@ -235,6 +239,7 @@ export function useSaveWindows() {
     onSuccess: (_d, v) => {
       toast.success('Schedule saved')
       qc.invalidateQueries({ queryKey: qk.schedule(v.doctorId) })
+      qc.invalidateQueries({ queryKey: qk.hours(v.doctorId) })
       qc.invalidateQueries({ queryKey: qk.audit })
       invalidateAppointments(qc)
     },
