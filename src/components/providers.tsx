@@ -38,6 +38,29 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }
   }, [client])
 
+  // Live mode: if Supabase ends the session (expired, signed out in another tab),
+  // drop the local session too so protected pages send the user to sign in.
+  useEffect(() => {
+    if (!isLive) return
+    let unsub: (() => void) | undefined
+    Promise.all([import('@/lib/supabase/client'), import('@/lib/auth/session')]).then(([{ getSupabaseBrowser }, { useSession }]) => {
+      const sb = getSupabaseBrowser()
+      if (!sb) return
+      let ending = false
+      const { data } = sb.auth.onAuthStateChange(event => {
+        if (event !== 'SIGNED_OUT' || ending || !useSession.getState().session) return
+        ending = true
+        client.clear()
+        useSession
+          .getState()
+          .signOut()
+          .finally(() => (ending = false))
+      })
+      unsub = () => data.subscription.unsubscribe()
+    })
+    return () => unsub?.()
+  }, [client])
+
   return (
     <QueryClientProvider client={client}>
       <LazyMotion features={domAnimation} strict>
