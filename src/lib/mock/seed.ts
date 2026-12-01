@@ -171,7 +171,7 @@ export function createSeed(now = new Date()): MockDB {
   placeDemo('doc-hina', 9, 'booked', 'Dental cleaning')
   placeDemo('doc-ahmed', -12, 'completed', 'Annual physical')
   placeDemo('doc-ayesha', -34, 'completed', 'Skin rash')
-  placeDemo('doc-usman', -20, 'cancelled', 'Knee pain after running')
+  placeDemo('doc-shahriyar', -20, 'cancelled', 'Fever and sore throat')
   if (upcoming) upcoming.source = 'ai'
 
   // Time off
@@ -247,7 +247,7 @@ export function createSeed(now = new Date()): MockDB {
   ])
   convo('conv-2', 'pat-5', 'Reschedule problem', 'needs_human', 42, [
     ['patient', 'Mujhe apni appointment change karni hai lekin koi slot nahi mil raha'],
-    ['ai', 'Main samajh gaya. Dr. Usman ke paas is hafte koi khali slot nahi hai. Kya aap chahenge ke staff aapse rabta kare?'],
+    ['ai', 'Main samajh gaya. Dr. Shahriyar ke paas is hafte koi khali slot nahi hai. Kya aap chahenge ke staff aapse rabta kare?'],
     ['patient', 'Haan please'],
     ['system', 'Conversation handed to clinic staff.'],
   ], 'staff-recep')
@@ -270,18 +270,18 @@ export function createSeed(now = new Date()): MockDB {
 
   const handoffs: Handoff[] = [
     { id: 'ho-1', conversationId: 'conv-1', patientId: 'pat-2', reason: 'Billing dispute — patient reports duplicate charge', priority: 'high', status: 'pending', createdAt: iso(13 * 60000), updatedAt: iso(13 * 60000) },
-    { id: 'ho-2', conversationId: 'conv-2', patientId: 'pat-5', reason: 'Cannot find reschedule slot with Dr. Usman', priority: 'normal', status: 'assigned', assignedStaffId: 'staff-recep', createdAt: iso(40 * 60000), updatedAt: iso(30 * 60000) },
+    { id: 'ho-2', conversationId: 'conv-2', patientId: 'pat-5', reason: 'Cannot find reschedule slot with Dr. Shahriyar', priority: 'normal', status: 'assigned', assignedStaffId: 'staff-recep', createdAt: iso(40 * 60000), updatedAt: iso(30 * 60000) },
     { id: 'ho-3', conversationId: 'conv-3', patientId: 'pat-8', reason: 'Patient requested a call back about lab report', priority: 'low', status: 'in_progress', assignedStaffId: 'staff-recep2', createdAt: iso(93 * 60000), updatedAt: iso(20 * 60000) },
     { id: 'ho-4', conversationId: 'conv-5', patientId: 'pat-3', reason: 'Complaint about waiting time', priority: 'normal', status: 'resolved', assignedStaffId: 'staff-admin', createdAt: iso(DAY * 1.3), updatedAt: iso(DAY) },
   ]
   const handoffNotes: HandoffNote[] = [
-    { id: 'hn-1', handoffId: 'ho-2', staffId: 'staff-recep', content: 'Checking if Dr. Usman can add an extra slot on Thursday.', createdAt: iso(25 * 60000) },
+    { id: 'hn-1', handoffId: 'ho-2', staffId: 'staff-recep', content: 'Checking if Dr. Shahriyar can add an extra slot on Thursday.', createdAt: iso(25 * 60000) },
   ]
 
   const notifications: Notification[] = [
     { id: 'n1', patientId: DEMO_PATIENT_ID, kind: 'booking', title: 'Appointment confirmed', body: 'Your visit with Dr. Sara Khan is booked.', read: false, createdAt: iso(60 * 60000 * 26), href: upcoming ? `/patient/appointments/${upcoming.id}` : undefined },
     { id: 'n2', patientId: DEMO_PATIENT_ID, kind: 'schedule_change', title: 'Clinic holiday', body: 'The clinic will be closed for a public holiday in about two weeks.', read: false, createdAt: iso(60 * 60000 * 5) },
-    { id: 'n3', patientId: DEMO_PATIENT_ID, kind: 'cancellation', title: 'Appointment cancelled', body: 'Your visit with Dr. Usman Tariq was cancelled.', read: true, createdAt: iso(DAY * 21) },
+    { id: 'n3', patientId: DEMO_PATIENT_ID, kind: 'cancellation', title: 'Appointment cancelled', body: 'Your visit with Dr. Shahriyar Ali was cancelled.', read: true, createdAt: iso(DAY * 21) },
     { id: 'n4', patientId: DEMO_PATIENT_ID, kind: 'admin', title: 'Welcome to Aster Health', body: 'Your patient account is ready. You can book, reschedule and chat with us anytime.', read: true, createdAt: iso(DAY * 140) },
   ]
 
