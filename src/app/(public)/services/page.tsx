@@ -80,6 +80,7 @@ export default function ServicesPage() {
                   <div className="border-t border-ink-100 bg-paper/60 p-7 sm:p-10 lg:border-t-0 lg:border-l">
                     <p className="text-sm font-semibold text-ink-900">Doctors</p>
                     <div className="mt-4 space-y-3">
+                      {!docs.length && <p className="text-sm text-ink-500">No doctor is scheduled for this service right now. Call the front desk and we’ll arrange a referral.</p>}
                       {docs.map(d => (
                         <Link key={d.id} href={`/doctors/${d.slug}`} className="group flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-ink-200/70 transition hover:ring-brand-300">
                           <Avatar name={d.name} accent={d.accent} size={44} />

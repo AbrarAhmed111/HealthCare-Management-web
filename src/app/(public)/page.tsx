@@ -99,7 +99,7 @@ function Directory() {
                 <span className="text-right text-sm">
                   <span className="block font-semibold text-ink-900">{s.priceFrom ? `from ${formatCurrency(s.priceFrom)}` : ''}</span>
                   <span className="block text-ink-500">
-                    {docs.length} {docs.length === 1 ? 'doctor' : 'doctors'}
+                    {docs.length ? `${docs.length} ${docs.length === 1 ? 'doctor' : 'doctors'}` : 'Ask the front desk'}
                   </span>
                 </span>
               </Link>
