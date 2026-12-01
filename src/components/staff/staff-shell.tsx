@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Dialog as D } from 'radix-ui'
@@ -89,6 +90,25 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
   }, [])
+
+  // Alert staff when a new handoff lands (polled every 15s).
+  const seen = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!handoffs.data || !staff || !can.handleConversations(staff.role)) return
+    const open = handoffs.data.filter(h => h.status === 'pending' || h.status === 'reopened')
+    if (seen.current) {
+      for (const h of open) {
+        if (!seen.current.has(h.id)) {
+          toast.warning(`${h.patientName} needs a person`, {
+            description: h.reason,
+            duration: 10000,
+            action: { label: 'Open', onClick: () => router.push(`/staff/handoffs?id=${h.id}`) },
+          })
+        }
+      }
+    }
+    seen.current = new Set(open.map(h => h.id))
+  }, [handoffs.data, staff, router])
 
   const visible = useMemo(() => (staff ? groups.map(g => ({ ...g, items: g.items.filter(i => i.allow(staff.role)) })).filter(g => g.items.length) : []), [staff])
   if (!hydrated || !staff) return <div className="min-h-dvh bg-paper" />
