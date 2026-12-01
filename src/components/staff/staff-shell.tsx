@@ -17,6 +17,7 @@ import {
   MessagesSquare,
   Search,
   Settings,
+  ShieldUser,
   Stethoscope,
   UsersRound,
   X,
@@ -53,6 +54,7 @@ const groups: { label: string; items: NavItem[] }[] = [
   {
     label: 'Admin',
     items: [
+      { href: '/staff/team', label: 'Team', icon: ShieldUser, allow: can.manageDoctors },
       { href: '/staff/knowledge-base', label: 'Knowledge base', icon: BookOpenText, allow: can.manageDocuments },
       { href: '/staff/analytics', label: 'Analytics', icon: BarChart3, allow: () => true },
       { href: '/staff/settings', label: 'Settings & system', icon: Settings, allow: can.viewSystem },
