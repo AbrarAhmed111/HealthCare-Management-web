@@ -273,6 +273,9 @@ function NewAppointmentDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   const [date, setDate] = useState<string>()
   const [slot, setSlot] = useState<string>()
   const [reason, setReason] = useState('')
+  const [newPatient, setNewPatient] = useState<{ fullName: string; phone: string } | null>(null)
+  const [creatingPatient, setCreatingPatient] = useState(false)
+  const qc = useQueryClient()
   const availability = useAvailability(doctorId || undefined)
   const slots = useSlots(doctorId || undefined, date)
 
@@ -284,6 +287,7 @@ function NewAppointmentDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       setDate(undefined)
       setSlot(undefined)
       setReason('')
+      setNewPatient(null)
     }
   }, [open])
   useEffect(() => {
@@ -311,6 +315,50 @@ function NewAppointmentDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             ) : (
               <div className="relative">
                 <Input value={patientQ} onChange={e => setPatientQ(e.target.value)} placeholder="Search by name or phone" autoFocus />
+                {patientQ.length > 1 && !matches.length && !newPatient && (
+                  <div className="mt-2 flex items-center justify-between rounded-xl bg-ink-50 px-3.5 py-2.5 text-sm">
+                    <span className="text-ink-600">No patient found.</span>
+                    <button
+                      type="button"
+                      className="font-semibold text-brand-700"
+                      onClick={() => {
+                        const digits = patientQ.replace(/\D/g, '')
+                        setNewPatient({ fullName: digits.length > 6 ? '' : patientQ, phone: digits.length > 6 ? patientQ : '' })
+                      }}
+                    >
+                      Register new patient
+                    </button>
+                  </div>
+                )}
+                {newPatient && (
+                  <div className="mt-2 grid gap-2 rounded-xl bg-ink-50 p-3 sm:grid-cols-[1fr_1fr_auto]">
+                    <Input value={newPatient.fullName} onChange={e => setNewPatient({ ...newPatient, fullName: e.target.value })} placeholder="Full name" className="h-10" aria-label="New patient name" />
+                    <Input value={newPatient.phone} onChange={e => setNewPatient({ ...newPatient, phone: e.target.value })} placeholder="Mobile, e.g. 0300 1234567" className="h-10" inputMode="tel" aria-label="New patient mobile" />
+                    <Button
+                      type="button"
+                      className="h-10"
+                      loading={creatingPatient}
+                      onClick={async () => {
+                        const phone = toE164(newPatient.phone)
+                        if (!phone) return toast.error('Enter a valid mobile number.')
+                        setCreatingPatient(true)
+                        try {
+                          const p = await patientsApi.create({ fullName: newPatient.fullName, phone })
+                          await qc.invalidateQueries({ queryKey: qk.patients })
+                          setPatientId(p.id)
+                          setNewPatient(null)
+                          toast.success(`${p.fullName} registered`)
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : 'Could not register patient')
+                        } finally {
+                          setCreatingPatient(false)
+                        }
+                      }}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                )}
                 {matches.length > 0 && (
                   <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl bg-white shadow-lift ring-1 ring-ink-200">
                     {matches.map(p => (
