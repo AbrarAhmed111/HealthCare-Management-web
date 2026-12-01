@@ -11,11 +11,12 @@ import { NoAccess, PageHeader } from '@/components/staff/staff-shell'
 import { AppointmentStatusBadge, SourceBadge, SyncBadge } from '@/components/shared/status'
 import { CancelDialog, RescheduleDialog } from '@/components/patient/appointment-actions'
 import { DateStrip } from '@/components/booking/date-strip'
-import { useAllAppointments, useAvailability, useBook, useDoctors, usePatients, useSetStatus, useSlots } from '@/hooks/queries'
-import { appointmentsApi, type AppointmentView } from '@/lib/api/services'
+import { DayBoard } from '@/components/staff/day-board'
+import { qk, useAllAppointments, useAvailability, useBook, useDoctors, usePatients, useSetStatus, useSlots } from '@/hooks/queries'
+import { appointmentsApi, patientsApi, type AppointmentView } from '@/lib/api/services'
 import { can, useSession } from '@/lib/auth/session'
 import { clinicDate, fmt } from '@/lib/time'
-import { cn, maskPhone } from '@/lib/utils'
+import { cn, maskPhone, toE164 } from '@/lib/utils'
 import type { AppointmentStatus } from '@/types'
 
 type Range = 'today' | 'upcoming' | 'past' | 'all'
@@ -27,11 +28,12 @@ function AppointmentsView() {
   const { data, isLoading, isError, refetch } = useAllAppointments()
   const doctors = useDoctors()
   const [q, setQ] = useState('')
-  const [doctor, setDoctor] = useState('all')
+  const [doctor, setDoctor] = useState(params.get('doctor') ?? 'all')
   const [status, setStatus] = useState<'all' | AppointmentStatus>('all')
   const [range, setRange] = useState<Range>((params.get('range') as Range) ?? 'upcoming')
   const [selected, setSelected] = useState<string | null>(null)
   const [creating, setCreating] = useState(params.get('new') === '1')
+  const [view, setView] = useState<'list' | 'day'>('list')
 
   const today = clinicDate()
   const now = Date.now()
@@ -63,6 +65,18 @@ function AppointmentsView() {
         }
       />
 
+      <div className="mb-4 inline-flex rounded-full bg-ink-100 p-1">
+        {(['list', 'day'] as const).map(v => (
+          <button key={v} onClick={() => setView(v)} className={cn('rounded-full px-4 py-1.5 text-sm font-semibold transition', view === v ? 'bg-white text-ink-950 shadow-soft' : 'text-ink-500')}>
+            {v === 'list' ? 'List' : 'Day calendar'}
+          </button>
+        ))}
+      </div>
+
+      {view === 'day' ? (
+        data ? <DayBoard appointments={data} onSelect={setSelected} /> : <Skeleton className="h-96 rounded-2xl" />
+      ) : (
+      <>
       <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center">
         <div className="relative xl:w-80">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" />
@@ -155,6 +169,9 @@ function AppointmentsView() {
           <EmptyState icon={<CalendarSearch />} title="No appointments match" description="Try a different date range or clear the filters." />
         )}
       </div>
+
+      </>
+      )}
 
       <Dialog open={!!current} onOpenChange={o => !o && setSelected(null)}>
         {current && <AppointmentSheet appt={current} onClose={() => setSelected(null)} />}
