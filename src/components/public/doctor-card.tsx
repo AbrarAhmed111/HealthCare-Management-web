@@ -28,12 +28,23 @@ export function DoctorCard({ doctor, compact }: { doctor: Doctor; compact?: bool
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-white ring-1 ring-ink-200/70 shadow-soft transition-[box-shadow,transform] duration-300 hover:-translate-y-1 hover:shadow-lift">
       <div className="relative h-64 overflow-hidden">
-        <div className="absolute inset-x-5 top-5 bottom-0 overflow-hidden rounded-t-[999px] bg-brand-100">
-          <div className="absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-[1.05]">
-            <DoctorPhoto src={doctor.photo} name={doctor.name} sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 90vw" />
+        {doctor.cutout ? (
+          <>
+            <div className="absolute inset-x-8 top-12 bottom-0 overflow-hidden rounded-t-[999px] bg-brand-100">
+              <span className="absolute -right-8 -bottom-8 size-28 rounded-full bg-sun-400/50 transition-transform duration-500 group-hover:scale-110" />
+            </div>
+            <div className="absolute inset-x-4 top-4 bottom-0 origin-bottom transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+              <DoctorPhoto src={doctor.cutout} name={doctor.name} sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 90vw" />
+            </div>
+          </>
+        ) : (
+          <div className="absolute inset-x-5 top-5 bottom-0 overflow-hidden rounded-t-[999px] bg-brand-100">
+            <div className="absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-[1.05]">
+              <DoctorPhoto src={doctor.photo} name={doctor.name} sizes="(min-width: 1024px) 300px, (min-width: 640px) 45vw, 90vw" />
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink-950/25 to-transparent" />
           </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink-950/25 to-transparent" />
-        </div>
+        )}
         <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink-900 shadow-soft backdrop-blur">
           <Star className="size-3 fill-amber-400 text-amber-400" /> {doctor.rating.toFixed(1)}
           <span className="font-normal text-ink-500">({doctor.reviews})</span>

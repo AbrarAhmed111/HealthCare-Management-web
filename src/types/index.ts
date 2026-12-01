@@ -44,7 +44,8 @@ export interface Doctor {
   reviews: number
   active: boolean
   accent: string // tailwind gradient classes for avatar
-  photo?: string // transparent cutout, e.g. /images/doctors/<slug>.png
+  photo?: string // framed portrait (jpg) or uploaded image (data URL)
+  cutout?: string // transparent head-and-torso cutout, used on cards and profiles when present
   calendarConnected: boolean
 }
 

@@ -257,7 +257,7 @@ const doctorList: Omit<Doctor, 'photo'>[] = [
 ]
 
 // Portraits live in public/images/doctors/<slug>.jpg (framed) or .png (transparent cutout)
-export const doctors: Doctor[] = doctorList.map(d => ({ ...d, photo: `/images/doctors/${d.slug}.jpg` }))
+export const doctors: Doctor[] = doctorList.map(d => ({ ...d, photo: `/images/doctors/${d.slug}.jpg`, cutout: `/images/doctors/cutout/${d.slug}.webp` }))
 
 function windows(doctorId: string, plan: Partial<Record<Weekday, [string, string][]>>): ScheduleWindow[] {
   return Object.entries(plan).flatMap(([day, ranges]) =>
