@@ -1,6 +1,6 @@
 // Sample clinic catalogue (services, doctors, schedules, FAQs).
 // Server-safe and static so public pages prerender instantly.
-// Replace with Supabase queries once the backend is connected.
+// Also the source for supabase/seed.sql (npm run db:seed-sql). Live pages read doctors from the API.
 import type { Doctor, FAQ, ScheduleWindow, Service, Weekday } from '@/types'
 
 export const services: Service[] = [
