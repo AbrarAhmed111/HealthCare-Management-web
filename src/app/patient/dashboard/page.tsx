@@ -46,7 +46,7 @@ export default function PatientDashboard() {
             {greeting()}, {name.split(' ')[0]}
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="secondary">
             <Link href="/patient/chat">
               <MessageCircle /> Message the clinic

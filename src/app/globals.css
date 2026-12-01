@@ -130,6 +130,10 @@
   [role='button'] {
     cursor: pointer;
   }
+  /* Grid children may not grow past their track (prevents horizontal overflow on phones). */
+  .grid > * {
+    min-width: 0;
+  }
   button:disabled {
     cursor: not-allowed;
   }

@@ -34,7 +34,7 @@ function Hero() {
   return (
     <section className="relative overflow-hidden border-b border-ink-200/70">
       <div className="container-page grid items-end gap-10 pt-10 lg:grid-cols-[1.1fr_1fr] lg:gap-6 lg:pt-14">
-        <div className="pb-10 lg:pb-20">
+        <div className="min-w-0 pb-10 lg:pb-20">
           <h1 className="font-display text-[3.1rem] leading-[0.95] font-bold tracking-[-0.045em] text-balance text-ink-950 sm:text-7xl lg:text-[5.4rem]">
             See a specialist this week, not next month.
           </h1>
