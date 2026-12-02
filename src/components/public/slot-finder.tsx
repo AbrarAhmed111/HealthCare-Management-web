@@ -9,7 +9,7 @@ import { doctorsApi } from '@/lib/api/services'
 import { qk } from '@/hooks/queries'
 import { doctors, services } from '@/lib/data/catalog'
 import { clinicDate, fmt } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { cn, doctorAvatarSrc } from '@/lib/utils'
 
 /**
  * The hero's working centrepiece: pick a specialty, see the real earliest
@@ -67,7 +67,7 @@ export function SlotFinder() {
                       href={`/book?doctor=${doctor.id}&date=${next!.date}&slot=${encodeURIComponent(next!.slot.startsAt)}`}
                       className="group flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-ink-200/70 transition hover:ring-brand-400 active:scale-[0.99]"
                     >
-                      <Avatar name={doctor.name} accent={doctor.accent} size={44} />
+                      <Avatar name={doctor.name} accent={doctor.accent} src={doctorAvatarSrc(doctor)} size={44} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-ink-950">{doctor.name}</p>
                         <p className="truncate text-xs text-ink-500">{next!.count} open slots that day</p>

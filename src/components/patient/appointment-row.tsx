@@ -4,7 +4,7 @@ import { Avatar } from '@/components/ui/primitives'
 import { AppointmentStatusBadge } from '@/components/shared/status'
 import type { AppointmentView } from '@/lib/api/services'
 import { fmt } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { cn, doctorAvatarSrc } from '@/lib/utils'
 
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', day: 'numeric' })
 const monFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Karachi', month: 'short' })
@@ -24,7 +24,7 @@ export function AppointmentRow({ appt, href }: { appt: AppointmentView; href: st
         </p>
       </div>
       <div className="hidden items-center gap-3 sm:flex">
-        <Avatar name={appt.doctor.name} accent={appt.doctor.accent} size={32} />
+        <Avatar name={appt.doctor.name} accent={appt.doctor.accent} src={doctorAvatarSrc(appt.doctor)} size={32} />
         <AppointmentStatusBadge status={appt.status} />
       </div>
       <ChevronRight className="size-4 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-ink-600" />

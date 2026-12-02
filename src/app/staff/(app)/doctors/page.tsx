@@ -11,7 +11,7 @@ import { PageHeader } from '@/components/staff/staff-shell'
 import { NextAvailable } from '@/components/public/doctor-card'
 import { useAllAppointments, useDoctors, useUpdateDoctor } from '@/hooks/queries'
 import { can, useSession } from '@/lib/auth/session'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, doctorAvatarSrc } from '@/lib/utils'
 
 export default function StaffDoctorsPage() {
   const role = useSession(s => (s.session?.kind === 'staff' ? s.session.role : null))
@@ -43,7 +43,7 @@ export default function StaffDoctorsPage() {
           : data?.map(d => (
               <article key={d.id} className="rounded-2xl bg-white p-5 ring-1 ring-ink-200/70">
                 <div className="flex items-start gap-4">
-                  <Avatar name={d.name} accent={d.accent} src={d.photo} size={56} />
+                  <Avatar name={d.name} accent={d.accent} src={doctorAvatarSrc(d)} size={56} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <h2 className="truncate font-semibold text-ink-950">{d.name}</h2>

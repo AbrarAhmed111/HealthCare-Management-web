@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import { useSession } from '@/lib/auth/session'
 import { services } from '@/lib/data/catalog'
 import { fmt } from '@/lib/time'
-import { cn, formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency, doctorAvatarSrc } from '@/lib/utils'
 
 const steps = ['Doctor', 'Date & time', 'Confirm'] as const
 
@@ -176,7 +176,7 @@ export function BookingWizard({ portal = false }: { portal?: boolean }) {
                               active ? 'ring-2 ring-brand-500 shadow-glow' : 'ring-ink-200/80 hover:ring-brand-300 hover:shadow-soft',
                             )}
                           >
-                            <Avatar name={d.name} accent={d.accent} size={52} />
+                            <Avatar name={d.name} accent={d.accent} src={doctorAvatarSrc(d)} size={52} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-semibold text-ink-950">{d.name}</p>
                               <p className="truncate text-sm text-brand-700">{d.specialty}</p>
@@ -333,7 +333,7 @@ export function BookingWizard({ portal = false }: { portal?: boolean }) {
             <SummaryRow icon={<Stethoscope />} label="Doctor">
               {doctor ? (
                 <span className="flex items-center gap-2">
-                  <Avatar name={doctor.name} accent={doctor.accent} size={24} /> {doctor.name}
+                  <Avatar name={doctor.name} accent={doctor.accent} src={doctorAvatarSrc(doctor)} size={24} /> {doctor.name}
                 </span>
               ) : (
                 '-'

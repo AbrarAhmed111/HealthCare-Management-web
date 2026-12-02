@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn, initials } from '@/lib/utils'
+import { AvatarImage } from './avatar-image'
 
 // ---------- Card
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
@@ -105,7 +106,9 @@ export function Skeleton({ className, ...p }: React.HTMLAttributes<HTMLDivElemen
   return <div className={cn('skeleton rounded-lg', className)} aria-hidden {...p} />
 }
 
-// ---------- Avatar (no photos needed: tinted gradient + initials)
+// ---------- Avatar
+// With `src`: the photo sits on the site's mint background (transparent cutouts blend in).
+// Without `src`, or if the image fails to load: tinted gradient + initials.
 export function Avatar({ name, accent = 'from-brand-400 to-brand-700', size = 40, className, ring, src }: { name: string; accent?: string; size?: number; className?: string; ring?: boolean; src?: string }) {
   return (
     <span
@@ -115,10 +118,7 @@ export function Avatar({ name, accent = 'from-brand-400 to-brand-700', size = 40
     >
       <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(255_255_255/0.35),transparent_55%)]" />
       <span className="relative tracking-tight">{initials(name)}</span>
-      {src && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_15%]" onError={e => (e.currentTarget.style.display = 'none')} />
-      )}
+      {src && <AvatarImage key={src} src={src} />}
     </span>
   )
 }

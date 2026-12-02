@@ -12,7 +12,7 @@ import { schedulesApi, type AppointmentView } from '@/lib/api/services'
 import { can, canEditSchedule, useSession } from '@/lib/auth/session'
 import { validateWindows } from '@/lib/scheduling'
 import { addDays, clinicDate, clinicTimeToUtc, fmt, WEEKDAYS } from '@/lib/time'
-import { cn, uid } from '@/lib/utils'
+import { cn, uid, doctorAvatarSrc } from '@/lib/utils'
 import type { ScheduleWindow, TimeOff, Weekday } from '@/types'
 
 const ORDER: Weekday[] = [1, 2, 3, 4, 5, 6, 0]
@@ -104,7 +104,7 @@ function SchedulesView() {
             onClick={() => setDoctorId(d.id)}
             className={cn('flex shrink-0 items-center gap-2 rounded-full py-1 pr-4 pl-1 text-sm font-semibold transition', d.id === doctorId ? 'bg-ink-950 text-white' : 'bg-white text-ink-700 ring-1 ring-ink-200 hover:ring-ink-300')}
           >
-            <Avatar name={d.name} accent={d.accent} src={d.photo} size={28} />
+            <Avatar name={d.name} accent={d.accent} src={doctorAvatarSrc(d)} size={28} />
             {d.name.replace('Dr. ', '')}
           </button>
         ))}

@@ -17,7 +17,7 @@ import { qk, useAllAppointments, useAvailability, useBook, useDoctors, usePatien
 import { appointmentsApi, patientsApi, type AppointmentView } from '@/lib/api/services'
 import { can, useSession } from '@/lib/auth/session'
 import { clinicDate, fmt } from '@/lib/time'
-import { cn, maskPhone, toE164 } from '@/lib/utils'
+import { cn, maskPhone, toE164, doctorAvatarSrc } from '@/lib/utils'
 import type { AppointmentStatus } from '@/types'
 
 type Range = 'today' | 'upcoming' | 'past' | 'all'
@@ -148,7 +148,7 @@ function AppointmentsView() {
                     </td>
                     <td className="px-4 py-3">
                       <span className="flex items-center gap-2">
-                        <Avatar name={a.doctor.name} accent={a.doctor.accent} src={a.doctor.photo} size={26} />
+                        <Avatar name={a.doctor.name} accent={a.doctor.accent} src={doctorAvatarSrc(a.doctor)} size={26} />
                         <span className="text-ink-800">{a.doctor.name}</span>
                       </span>
                     </td>

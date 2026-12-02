@@ -5,7 +5,7 @@ import { Avatar } from '@/components/ui/primitives'
 import { useDoctors, useSchedule } from '@/hooks/queries'
 import type { AppointmentView } from '@/lib/api/services'
 import { addDays, clinicDate, clinicMinutesOfDay, fmt, toMinutes, weekdayOf } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { cn, doctorAvatarSrc } from '@/lib/utils'
 import type { Doctor } from '@/types'
 
 const START = 8 * 60
@@ -94,7 +94,7 @@ function Column({ doctor, date, appts, onSelect, hours }: { doctor: Doctor; date
   return (
     <div className="w-48 shrink-0 border-r border-ink-100 last:border-r-0">
       <div className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-ink-100 bg-white px-3">
-        <Avatar name={doctor.name} accent={doctor.accent} src={doctor.photo} size={28} />
+        <Avatar name={doctor.name} accent={doctor.accent} src={doctorAvatarSrc(doctor)} size={28} />
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold text-ink-950">{doctor.name.replace('Dr. ', '')}</p>
           <p className="truncate text-[11px] text-ink-500">{windows.length ? doctor.specialty : 'Off today'}</p>

@@ -8,7 +8,7 @@ import { ServiceIcon } from '@/components/shared/service-icon'
 import { Avatar } from '@/components/ui/primitives'
 import { Button } from '@/components/ui/button'
 import { doctorsForService, faqs, services } from '@/lib/data/catalog'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, doctorAvatarSrc } from '@/lib/utils'
 
 export const metadata: Metadata = {
   title: 'Services',
@@ -83,7 +83,7 @@ export default function ServicesPage() {
                       {!docs.length && <p className="text-sm text-ink-500">No doctor is scheduled for this service right now. Call the front desk and we’ll arrange a referral.</p>}
                       {docs.map(d => (
                         <Link key={d.id} href={`/doctors/${d.slug}`} className="group flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-ink-200/70 transition hover:ring-brand-300">
-                          <Avatar name={d.name} accent={d.accent} size={44} />
+                          <Avatar name={d.name} accent={d.accent} src={doctorAvatarSrc(d)} size={44} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold text-ink-950">{d.name}</p>
                             <p className="truncate text-xs text-ink-500">{d.title}</p>

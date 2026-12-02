@@ -10,7 +10,7 @@ import { PriorityBadge } from '@/components/shared/status'
 import { useAllAppointments, useAudit, useHandoffs, useOverview } from '@/hooks/queries'
 import { useSession } from '@/lib/auth/session'
 import { clinicDate, fmt } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { cn, doctorAvatarSrc } from '@/lib/utils'
 
 const TrendChart = dynamic(() => import('@/components/staff/charts').then(m => m.TrendChart), { ssr: false, loading: () => <Skeleton className="h-[260px]" /> })
 const StatusDonut = dynamic(() => import('@/components/staff/charts').then(m => m.StatusDonut), { ssr: false, loading: () => <Skeleton className="h-40" /> })
@@ -132,7 +132,7 @@ function ClinicDashboard() {
                   return (
                     <li key={a.id} className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5', past && 'opacity-60')}>
                       <span className="w-16 shrink-0 text-sm font-semibold text-ink-900 tabular-nums">{fmt.time(a.startsAt)}</span>
-                      <Avatar name={a.doctor.name} accent={a.doctor.accent} src={a.doctor.photo} size={28} />
+                      <Avatar name={a.doctor.name} accent={a.doctor.accent} src={doctorAvatarSrc(a.doctor)} size={28} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-ink-950">{a.patient?.fullName}</p>
                         <p className="truncate text-xs text-ink-500">{a.doctor.name}, {a.reason}</p>

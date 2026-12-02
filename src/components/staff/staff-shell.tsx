@@ -32,11 +32,11 @@ import {
   DropdownItem,
   DropdownTrigger,
 } from '@/components/ui/overlay'
-import { useHandoffs, useInbox } from '@/hooks/queries'
+import { useDoctors, useHandoffs, useInbox } from '@/hooks/queries'
 import { StaffNotificationsBell } from '@/components/staff/notifications-bell'
 import { useRealtime } from '@/lib/realtime/store'
 import { can, roleLabel, staffHome, useSession } from '@/lib/auth/session'
-import { cn } from '@/lib/utils'
+import { cn, doctorAvatarSrc } from '@/lib/utils'
 import type { StaffRole } from '@/types'
 
 type NavItem = {
@@ -146,6 +146,8 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
   const contact = !!staff && can.handleConversations(staff.role)
   const handoffs = useHandoffs(contact)
   const inbox = useInbox(contact)
+  const { data: doctors } = useDoctors()
+  const ownDoctor = staff?.doctorId ? doctors?.find(d => d.id === staff.doctorId) : undefined
 
   useEffect(() => {
     if (hydrated && !staff)
@@ -270,7 +272,7 @@ export function StaffShell({ children }: { children: React.ReactNode }) {
       <div className="border-ink-200/70 border-t p-3">
         <Dropdown>
           <DropdownTrigger className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white">
-            <Avatar name={staff.name} accent="from-ink-700 to-ink-950" size={36} />
+            <Avatar name={staff.name} accent="from-ink-700 to-ink-950" src={ownDoctor && doctorAvatarSrc(ownDoctor)} size={36} />
             <span className="min-w-0 flex-1">
               <span className="text-ink-950 block truncate text-sm font-semibold">
                 {staff.name}

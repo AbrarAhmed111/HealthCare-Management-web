@@ -15,6 +15,11 @@ export function initials(name: string) {
     .join('')
 }
 
+/** Best image for a small round doctor avatar: the transparent cutout, else the framed photo. */
+export function doctorAvatarSrc(d: { cutout?: string; photo?: string }) {
+  return d.cutout ?? d.photo
+}
+
 export function formatCurrency(amount: number) {
   return new Intl.NumberFormat(site.locale, {
     style: 'currency',
