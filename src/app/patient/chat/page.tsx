@@ -3,12 +3,12 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AnimatePresence } from 'motion/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Bot, MessageSquarePlus, ShieldAlert, UsersRound } from 'lucide-react'
+import { ArrowLeft, Bot, CheckCircle2, MessageSquarePlus, ShieldAlert, UsersRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { MessageBubble, TypingBubble } from '@/components/chat/message-bubble'
 import { Composer } from '@/components/chat/composer'
 import { Skeleton } from '@/components/ui/primitives'
-import { mergeMessages, qk, useConversations, useMessages } from '@/hooks/queries'
+import { mergeMessages, qk, useConversations, useFastPrompts, useMessages } from '@/hooks/queries'
 import { useConversationLive } from '@/hooks/realtime'
 import { PeopleTyping, PresenceLine } from '@/components/realtime/live'
 import { chatApi } from '@/lib/api/services'
@@ -16,7 +16,7 @@ import { fmt } from '@/lib/time'
 import { cn, uid } from '@/lib/utils'
 import type { Message } from '@/types'
 
-const suggestions = ['What are your opening hours?', 'Book a cardiologist this week', 'Kya Sunday ko clinic khula hai?', 'I want to talk to a person']
+const fallbackSuggestions = ['What are your opening hours?', 'Book a cardiologist this week', 'Kya Sunday ko clinic khula hai?', 'I want to talk to a person']
 
 function ChatView() {
   const params = useSearchParams()
@@ -24,6 +24,9 @@ function ChatView() {
   const qc = useQueryClient()
   const active = params.get('c')
   const conversations = useConversations()
+  const prompts = useFastPrompts()
+  const suggestions = prompts.data?.prompts.map(p => p.prompt) ?? fallbackSuggestions
+  const demo = prompts.data?.mode === 'mock'
   const current = conversations.data?.find(c => c.id === active)
   const live = useConversationLive(active)
   // Live stream first; poll only if it isn't connected and staff may reply.
@@ -120,7 +123,14 @@ function ChatView() {
             </span>
           )}
           <div className="min-w-0">
-            <p className="truncate font-semibold text-ink-950">{current?.status === 'needs_human' ? 'Clinic front desk' : 'AI receptionist'}</p>
+            <p className="flex items-center gap-2 truncate font-semibold text-ink-950">
+              {current?.status === 'needs_human' ? 'Clinic front desk' : 'AI receptionist'}
+              {demo && current?.status !== 'needs_human' && (
+                <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-ink-500 uppercase" title="Replies come from a demo assistant until the AI service is connected">
+                  Demo
+                </span>
+              )}
+            </p>
             {live.present.some(p => p.kind === 'staff') ? (
               <PresenceLine present={live.present} viewer="patient" />
             ) : (
@@ -129,6 +139,16 @@ function ChatView() {
           </div>
         </header>
 
+        {current?.status === 'needs_human' && (
+          <div className="flex items-center gap-2 border-b border-sun-100 bg-sun-50 px-4 py-2 text-xs font-medium text-sun-600">
+            <UsersRound className="size-4 shrink-0" /> This chat is with our clinic team now. The AI receptionist is paused and staff will reply here.
+          </div>
+        )}
+        {current?.status === 'resolved' && (
+          <div className="flex items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-2 text-xs font-medium text-brand-700">
+            <CheckCircle2 className="size-4 shrink-0" /> Marked as resolved by the clinic. Send a message to continue with the AI receptionist.
+          </div>
+        )}
         <div ref={scroller} className="flex-1 space-y-4 overflow-y-auto px-4 py-6 sm:px-6">
           {!active && !pending && (
             <div className="mx-auto max-w-md pt-6 text-center">

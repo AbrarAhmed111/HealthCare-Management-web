@@ -35,6 +35,7 @@ export const qk = {
   staffNotifications: ['staff-notifications'] as const,
   conversations: ['conversations', 'me'] as const,
   messages: (id: string) => ['messages', id] as const,
+  fastPrompts: ['chat', 'fast-prompts'] as const,
   inbox: ['inbox'] as const,
   handoffs: ['handoffs'] as const,
   handoffNotes: (id: string) => ['handoff-notes', id] as const,
@@ -190,6 +191,7 @@ export function mergeMessages(old: Message[] | undefined, incoming: Message[]): 
 export const isOptimistic = (m: Message) => m.id.startsWith('tmp-')
 
 export const useConversations = () => useQuery({ queryKey: qk.conversations, queryFn: chatApi.conversations, enabled: useAuthed() })
+export const useFastPrompts = () => useQuery({ queryKey: qk.fastPrompts, queryFn: chatApi.fastPrompts, staleTime: 5 * 60_000 })
 export const useMessages = (id?: string | null, poll = false) =>
   useQuery({
     queryKey: qk.messages(id ?? ''),

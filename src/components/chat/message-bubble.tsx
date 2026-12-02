@@ -3,6 +3,7 @@ import { Bot, Info, UserRound } from 'lucide-react'
 import { fmt } from '@/lib/time'
 import { cn, isRtl } from '@/lib/utils'
 import type { Message } from '@/types'
+import { RichText } from './rich-text'
 
 /** Viewer = who is looking. Their own messages sit on the right. */
 export function MessageBubble({ msg, viewer, pending }: { msg: Message; viewer: 'patient' | 'staff'; pending?: boolean }) {
@@ -37,7 +38,8 @@ export function MessageBubble({ msg, viewer, pending }: { msg: Message; viewer: 
           dir={rtl ? 'rtl' : 'ltr'}
           lang={rtl ? 'ur' : undefined}
           className={cn(
-            'rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap',
+            'rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed',
+            msg.senderType === 'patient' && 'whitespace-pre-wrap',
             mine
               ? 'rounded-br-md bg-brand-600 text-white'
               : msg.senderType === 'staff'
@@ -46,7 +48,7 @@ export function MessageBubble({ msg, viewer, pending }: { msg: Message; viewer: 
             pending && 'opacity-70',
           )}
         >
-          {msg.content}
+          {msg.senderType === 'patient' ? msg.content : <RichText text={msg.content} onDark={mine} />}
         </div>
         <span className="mt-1 px-1 text-[11px] text-ink-400">{pending ? 'Sending…' : fmt.time(msg.createdAt)}</span>
       </div>

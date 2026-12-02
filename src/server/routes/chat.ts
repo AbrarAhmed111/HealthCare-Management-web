@@ -5,35 +5,11 @@ import { ruleReply } from '@/lib/chat-rules'
 import type { ChatSendResponse, HandoffPriority, HandoffStatus, Message } from '@/types'
 import { audit, db, isFrontDesk, must, notify, notifyStaff, requireActor, requirePatient, requireStaff, toConversation, toHandoff, toMessage } from '../core'
 import type { Routes } from '../router'
+import { askAssistant, fastPrompts } from '../assistant'
 
 const UUID = /^[0-9a-f-]{36}$/i
 const PRIORITIES: HandoffPriority[] = ['low', 'normal', 'high', 'urgent']
 const STATUSES: HandoffStatus[] = ['pending', 'assigned', 'in_progress', 'resolved', 'reopened']
-
-// ------------------------------------------------------------------ AI (FastAPI LLM service)
-
-/**
- * Calls the LLM service (HealthCare-Management LLM, POST /api/chat). It is
- * stateless, so the recent history is sent with every request.
- */
-async function askAssistant(history: Message[]): Promise<string> {
-  const base = process.env.LLM_API_URL?.trim()
-  if (!base) throw new Error('LLM_API_URL is not set')
-  const messages = history
-    .filter(m => m.senderType !== 'system')
-    .slice(-20)
-    .map(m => ({ role: m.senderType === 'patient' ? 'user' : 'assistant', content: m.content }))
-  const res = await fetch(`${base.replace(/\/$/, '')}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ messages }),
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`LLM service returned ${res.status}`)
-  const body = (await res.json()) as { reply?: string }
-  if (!body.reply?.trim()) throw new Error('LLM service returned an empty reply')
-  return body.reply.trim()
-}
 
 async function insertMessage(conversationId: string, senderType: Message['senderType'], content: string, senderName?: string) {
   return toMessage(must(await db().from('messages').insert({ conversation_id: conversationId, sender_type: senderType, content, sender_name: senderName ?? null }).select().single()))
@@ -51,6 +27,9 @@ async function lastMessages(ids: string[]) {
 }
 
 export const chatRoutes: Routes = [
+  /** Suggestion chips for the chat screen, and whether replies come from the LLM or the dummy assistant. */
+  ['GET', '/chat/fast-prompts', async () => fastPrompts()],
+
   [
     'GET',
     '/conversations/me',
@@ -95,6 +74,8 @@ export const chatRoutes: Routes = [
       }
       const convId: string = conv.id
       const patientMsg = await insertMessage(convId, 'patient', text)
+      // A new message on a resolved conversation opens it again.
+      if (conv.status === 'resolved') await touch(convId, { status: 'open' })
 
       // Staff have taken over: no AI reply.
       if (conv.status === 'needs_human') {
@@ -118,7 +99,7 @@ export const chatRoutes: Routes = [
 
       try {
         const history = must(await db().from('messages').select('*').eq('conversation_id', convId).order('created_at', { ascending: false }).limit(20)).map(toMessage).reverse()
-        out.push(await insertMessage(convId, 'ai', await askAssistant(history)))
+        out.push(await insertMessage(convId, 'ai', await askAssistant(history, { patientId: s.patientId, patientName: s.name })))
         await touch(convId)
         return { conversationId: convId, messages: out, handoff: null, error: null }
       } catch (e) {

@@ -336,6 +336,15 @@ export const chatApi = {
       json: { conversationId, message },
     })
   },
+  /** Suggestion chips, and whether replies come from the LLM or the dummy assistant. */
+  async fastPrompts(): Promise<FastPromptsResponse> {
+    return apiFetch('/chat/fast-prompts')
+  },
+}
+
+export interface FastPromptsResponse {
+  mode: 'llm' | 'mock'
+  prompts: { label: string; prompt: string; category: string }[]
 }
 
 // ---------------------------------------------------------------- staff: conversations & handoffs
